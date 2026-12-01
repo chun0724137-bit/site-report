@@ -47,6 +47,8 @@
 - 回報送出:新回報帶 `newId`(App 產生),後台同編號重送不重複。沒訊號時存到 localStorage `outbox_v1`,有訊號自動補送(`flushOutbox`)。填寫中的草稿自動存 `draft_v1`,重開會問要不要繼續。
 - 工項大按鈕依大項分組收合(`groupItems`),點工項時填寫框插在該工項下方。開口契約派工單工項顯示「派工 X｜累計 Y」(累計只算該派工地點,`p.sums[code].s[site]`)。
 - 照片:「現場照片」每張可選工項(今天已填的工項;只有一個時自動帶入;可整批套用),說明上限 100 字。
+- 照片上傳最長邊 1920 px、JPEG 0.82。「紀錄 → 照片總覽」是相簿(`viewAlbums`):首頁每個工程一本(可切「今天 / 本週」看所有工程)→ 開口契約再分派工單 → 依日期一排三張,可依工項篩選;「☑ 選取」後做照片黏貼表(`renderPaste`:每頁 2/3/4/6 張,文字可改;PDF 用列印 `pastePdf`,Word 用 `buildPasteDocx` 在瀏覽器組 docx,原圖用 `photoByUrl` 每次 6 張取回)或下載含資訊板的照片(`stampBoard` 用 canvas 畫)。放大照片可開關資訊板(工程名稱、施工位置、日期、施工內容、施工廠商;localStorage `phBoard`)。雲端硬碟存原圖。
+- 速度:回報送出時先放進 outbox 並 `localApply` 到畫面(含累計),背景 `flushOutbox` 傳送,畫面上方顯示「傳送中」。`api()` 對寫入動作(`WL_ACT`)自動帶 `withLoad`,後台寫完順便回傳最新 load,`reload()` 20 秒內直接用這份(`G.pl`),不再多呼叫一次。
 - 分案預定進度上傳(`sitePlanUpload`/`spParse`/`spNet`):讀施工日誌「網圖項目進度表」每日表;沒有計算結果時照網圖公式自己算(項次複價 × 分配比例 → 工作項目百分比,依序排程、平均到日曆天,含調整基準日/停工日),複價用 App 的派工數量 × 契約單價,網圖項次 `壹.甲.二.17` 對應契約項次 `2.17`(`spCode`);最後才讀「附件」分頁的「預計進度」列。
 - 回報機關(`agencyBox`):組 LINE 文字(工程名稱、監造單位、承攬廠商預設松青營造有限公司、工期 115/11/23~116/1/5、預定/實際進度取自 diary API),可複製、勾照片分享。
 - 已取消施工日誌線上簽認(日誌頁、紀錄頁都沒有簽名;PDF/Excel 不印簽名圖,`sign` 動作與「簽名」分頁仍保留舊資料)。回報、紀錄頁沒有「日誌下載」,統一到「日誌」頁。
@@ -57,6 +59,8 @@
 - 已完工/封存:`isDoneP(p)`;封存的工程在「工程管理 → 已完工」顯示開啟/下載 Excel/還原。
 
 ## 後台結構(Code.gs)
+
+快取:`load` 的結果、登入檢查用的人員與設定存在 CacheService(`cacheGetBig_`/`cachePutBig_` 分段存,30 分鐘),鍵含版本號 `cacheVer_()`;任何非唯讀動作(`READ_ONLY` 以外)、登入成功、改 PIN、在試算表手動修改(`onEdit`)都會 `bumpVer_()` 讓舊快取作廢。組 load 時 `_MEMO` 讓同一分頁只讀一次。日誌簽認的 stale/sigs 不再計算。
 
 主要動作:`load`、`reports`、`report`(新增用 `newId`、修改「先寫新列再刪舊列」)、`deleteReport`、`diary`、`saveProject`(含 `supervisor` 監造單位、`nolock` 不鎖修改)、`importItems`/`undoChange`(契約匯入與變更)、`saveSiteItems`(派工單工項)、`saveSitePlan`(分案預定進度)、`siteStatus`、`settle`、`photoFiles`/`photoByUrl`、`archiveProject`/`restoreProject`、`backupNow`/`backupInfo`。寫入動作在 `WRITES` 內會上鎖(封存/還原自己上鎖)。
 
@@ -101,4 +105,4 @@
 
 - 數量表「截至該月底」的累計;數量表是否只給管理者看(指「紀錄 → 數量表」分頁)。
 - 通用化給其他公司(公司名稱設定、拿掉寫死的代號、後台網址可設定、安裝說明)——暫時不用。
-- 使用人數變多時:減少 load 次數(先顯示快取、背景更新);真的很多人再評估改用資料庫。
+- 使用人數變多時:真的很多人再評估改用資料庫(讀取快取、存檔帶回資料已在 2026-12-01 做了)。

@@ -219,4 +219,14 @@ m.call({key:'admin123',action:'saveProject',project:{id:'xingong-north',direct:6
 {const n0=m.books.length;const r=m.call({key:'admin123',action:'settle',pid:'yanggong1',site:'實踐國小',download:true});ok(r.ok&&/結算資料_\d{8}\.xlsx$/.test(r.name)&&r.data==='UEsDBA==','結算資料直接下載 Excel');ok(!m.call({key:'field123',action:'settle',pid:'yanggong1',site:'實踐國小',download:true}).ok,'現場不能下載結算資料');}
 {const r=m.call({key:'admin123',action:'settle',pid:'yanggong1',site:'實踐國小',data:true});ok(r.ok&&Array.isArray(r.rows)&&r.site==='實踐國小'&&m.books.length>0,'結算只回傳數字(Excel 在瀏覽器產生,不經雲端)');}
 {const r=m.call({key:'admin123',action:'diary',pid:'ntpu',month:'2026-02'});ok(r.ok&&r.days.length&&r.days[r.days.length-1].date==='2026-02-28','日誌包含月底最後一天');}
+// 加速:讀取快取、寫入後換版本、寫入順便帶回最新資料
+{const a=m.call({key:'admin123',action:'load',lite:true,from:'2026-10',to:'9999-12'}),b=m.call({key:'admin123',action:'load',lite:true,from:'2026-10',to:'9999-12'});
+ok(a.ok&&!a.cached&&b.ok&&b.cached&&b.role==='admin'&&b.reports.length===a.reports.length,'第二次讀取用快取');
+const f=m.call({key:'field123',action:'load',lite:true,from:'2026-10',to:'9999-12'});ok(f.role==='field','快取不會把角色混在一起');
+const n0=b.reports.length,w=m.call({key:'admin123',action:'report',data:{pid:'ntpu',date:'2026-11-27',newId:'speedtest-0001',entries:[{code:'4.5',name:'路緣石',unit:'M',mode:'數量',qty:1}]},withLoad:{from:'2026-10',lite:true}});
+ok(w.ok&&w.load&&w.load.ok!==false&&!w.load.cached&&w.load.reports.length===n0+1&&w.load.reports.some(x=>x.id==='speedtest-0001'),'存檔時一起帶回最新資料');
+const c=m.call({key:'admin123',action:'load',lite:true,from:'2026-10',to:'9999-12'});ok(c.cached&&c.reports.length===n0+1,'存檔後的新資料也進了快取');
+m.run("onEdit({range:{getSheet:function(){return {getName:function(){return '設定'}}},getRow:function(){return 5}}})");
+ok(!m.call({key:'admin123',action:'load',lite:true,from:'2026-10',to:'9999-12'}).cached,'在試算表手動修改後快取作廢');
+m.call({key:'admin123',action:'deleteReport',id:'speedtest-0001'});}
 console.log('全部通過');

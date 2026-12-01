@@ -17,6 +17,68 @@ var HEAD = {
   '每日回報': ['回報編號', '日期', '工程代號', '工程', '派工地點', '上午天氣', '下午天氣', '回報人', '技術工', '普通工', '體力工', '義交', '工作項目', '人員出工與加班', '機具', '施工項目', '出土', '材料與物料', '取樣', '備註', '明日預定', '現場照片', '修繕地點', '未施工原因', '送出時間', '最後修改人', '修改時間', '修改前內容', '原始資料JSON']
 };
 var ITEM_HEAD = ['項次', '項目', '單位', '單價', '原契約數量', '第一次變更數量', '第二次變更數量', '分類', '計量方式', '依據分類', '計入進度', '起算累計', '大按鈕', '第一次變更日', '第二次變更日', '變更新增'];
+/** 組 load 回傳資料(不含 role);結果會放進快取 */
+function loadFresh_(q, c) {
+    if (!q.lite) {
+      var s = ss_(), shSoil = s.getSheetByName('出土');
+      var needSetup = s.getSheetByName('照片') || s.getSheetByName('派工數量') || s.getSheetByName('契約-新店土尾') || (shSoil && shSoil.getLastRow() > 0 && str_(shSoil.getRange(1, 1).getValue()) !== '年度');
+      if (needSetup) {
+        var lock = LockService.getScriptLock(); lock.waitLock(25000);
+        try { setup(); } finally { lock.releaseLock(); }
+        if (_MEMO) _MEMO = {};
+        c = config_();
+      } else {
+        if (!c.hasSampleRow) { try { ensureConfigSamples_(); c = config_(); } catch (e0) { } }
+      }
+    }
+    var projs = projects_();
+    var its = q.lite ? null : items_();
+    if (!q.lite && HAD_SCHEMA_CHANGE) {
+      try { normalizeProjectsSheet_(); if (_MEMO) _MEMO = {}; projs = projects_(); its = items_(); } catch (e1) { }
+    }
+    var r = reports_(str_(q.from) || '0000-00', str_(q.to) || '9999-99', true);
+    var out = {
+      editDays: EDIT_DAYS, projects: projs, sites: sites_(), dispatch: dispatch_(), sums: r.sums, reports: r.reports,
+      config: { workers: c.workers, crews: c.crews, machines: c.machines, soilTypes: c.soilTypes, dests: c.dests, works: c.works, samples: c.samples }
+    };
+    if (!q.lite) { out.items = its; out.heads = HEADS_; }
+    out.stale = []; out.sigs = {};   // 日誌簽認已取消,不再計算
+    try { out.accounts = accountsList_(); } catch (e2) { out.accounts = []; }
+    return out;
+}
+
+/* ===== 快取:讀取結果暫存在 CacheService,任何寫入或在試算表手動修改都會換版本(舊快取自動作廢) ===== */
+var LOAD_TTL = 1800;
+function cacheVer_() {
+  try { var c = CacheService.getScriptCache(), v = c.get('ver'); if (!v) { v = String(Date.now()); c.put('ver', v, 21600); } return v; } catch (e) { return 'x' + Date.now(); }
+}
+function bumpVer_() { try { CacheService.getScriptCache().put('ver', String(Date.now()) + Math.floor(Math.random() * 1000), 21600); } catch (e) { } }
+function cacheGetBig_(key) {
+  try {
+    var c = CacheService.getScriptCache(), n = Number(c.get(key + ':n') || 0); if (!n) return null;
+    var keys = []; for (var i = 0; i < n; i++) keys.push(key + ':' + i);
+    var m = c.getAll(keys), s = '';
+    for (var j = 0; j < n; j++) { if (m[keys[j]] === undefined || m[keys[j]] === null) return null; s += m[keys[j]]; }
+    return JSON.parse(s);
+  } catch (e) { return null; }
+}
+function cachePutBig_(key, obj, ttl) {
+  try {
+    var s = JSON.stringify(obj); if (s.length > 3000000) return;
+    var m = {}, n = 0, CH = 30000;   // 每格最多 100KB;中文一字 3 位元組
+    for (var i = 0; i < s.length; i += CH) m[key + ':' + (n++)] = s.slice(i, i + CH);
+    m[key + ':n'] = String(n);
+    CacheService.getScriptCache().putAll(m, ttl);
+  } catch (e) { }
+}
+/** 同一版本內重複使用的讀取(登入檢查用的人員、設定) */
+function cached_(name, fn) {
+  var key = 'C|' + cacheVer_() + '|' + name, hit = cacheGetBig_(key);
+  if (hit) return hit;
+  var v = fn(); if (!HAD_SCHEMA_CHANGE) cachePutBig_(key, v, LOAD_TTL); return v;
+}
+var READ_ONLY = { load: 1, reports: 1, diary: 1, svList: 1, photoFiles: 1, photoByUrl: 1, backupInfo: 1 };
+
 var ITEM_PREFIX = '契約-';
 var DIARY_PREFIX = '日誌_';
 var OBSOLETE_SHEETS = ['契約-新店土尾', '契約-機動修繕類', '日誌_新店土尾', '日誌_機動修繕類', '派工數量', '照片', '物料', '修改紀錄', '施工項目', '機具'];
@@ -449,7 +511,12 @@ function itemSheets_() {
 }
 
 /** 讀整張表,回傳 {head, rows:[{欄名:值,_row:列號}]} (支援「每日回報」第 2 列為標題列) */
+var _MEMO = null;
 function read_(name) {
+  if (_MEMO && _MEMO[name]) return _MEMO[name];
+  var t = readRaw_(name); if (_MEMO) _MEMO[name] = t; return t;
+}
+function readRaw_(name) {
   var sh = sheet_(name); var v = sh.getDataRange().getValues();
   var hRow = (name === '每日回報' && str_((v[0] || [])[0]) === '年度') ? 1 : 0;
   var head = (v[hRow] || []).map(str_); var rows = [];
@@ -1389,6 +1456,7 @@ function saveDiaryWorkEdit_(pid, editDate, site, newWork) {
 
 /** 在日誌、土方月報、出土、人力、每日回報改了下拉選單(或修改了日誌的重要事項機具欄標題),就自動重算 */
 function onEdit(e) {
+  bumpVer_();
   try {
     var sh = e.range.getSheet(), n = sh.getName(), r = e.range.getRow();
     if (n === '工程' || n.indexOf(ITEM_PREFIX) === 0) { normalizeProjectsSheet_(); return; }
@@ -1841,29 +1909,15 @@ var ACTIONS = {
     return { n: add.length, projects: Object.keys(names).length };
   },
   load: function (q, role, c) {
-    if (!q.lite) {
-      var s = ss_(), shSoil = s.getSheetByName('出土');
-      var needSetup = s.getSheetByName('照片') || s.getSheetByName('派工數量') || s.getSheetByName('契約-新店土尾') || (shSoil && shSoil.getLastRow() > 0 && str_(shSoil.getRange(1, 1).getValue()) !== '年度');
-      if (needSetup) {
-        var lock = LockService.getScriptLock(); lock.waitLock(25000);
-        try { setup(); } finally { lock.releaseLock(); }
-        c = config_();
-      } else {
-        if (!c.hasSampleRow) { try { ensureConfigSamples_(); c = config_(); } catch (e0) { } }
-      }
-    }
-    var projs = projects_();
-    var its = q.lite ? null : items_();
-    if (!q.lite && HAD_SCHEMA_CHANGE) {
-      try { normalizeProjectsSheet_(); projs = projects_(); its = items_(); } catch (e1) { }
-    }
-    var r = reports_(str_(q.from) || '0000-00', str_(q.to) || '9999-99', true);
-    var out = {
-      role: role, editDays: EDIT_DAYS, projects: projs, sites: sites_(), dispatch: dispatch_(), sums: r.sums, reports: r.reports,
-      config: { workers: c.workers, crews: c.crews, machines: c.machines, soilTypes: c.soilTypes, dests: c.dests, works: c.works, samples: c.samples }
-    };
-    if (!q.lite) { out.items = its; out.heads = HEADS_; }
-    try { out.stale = staleList_(r.reports, str_(q.from) || '0000-00'); out.sigs = sigSummary_(); out.accounts = accountsList_(); } catch (e2) { out.stale = []; out.sigs = {}; out.accounts = []; }
+    var key = 'L|' + cacheVer_() + '|' + str_(q.from) + '|' + str_(q.to) + '|' + (q.lite ? 1 : 0);
+    var hit = cacheGetBig_(key);
+    if (hit) { hit.role = role; hit.cached = true; return hit; }
+    _MEMO = {};
+    try {
+      var out = loadFresh_(q, c);
+      if (!HAD_SCHEMA_CHANGE) cachePutBig_(key, out, LOAD_TTL);
+    } finally { _MEMO = null; }
+    out.role = role;
     return out;
   },
   reports: function (q) { return { reports: reports_(str_(q.from) || '0000-00', str_(q.to) || '9999-99', false).reports }; },
@@ -2437,27 +2491,36 @@ function startOf_(p, site) {
 }
 
 function handle_(q) {
+  HAD_SCHEMA_CHANGE = false; _MEMO = null;
   try {
     var action = str_(q.action);
-    if (action === 'login') return login_(q);
-    var c = config_(), ppl = people_(), user = auth_(q.key, c, ppl);
+    if (action === 'login') { var lg = login_(q); if (lg && lg.ok) bumpVer_(); return lg; }   // 設定 PIN、最後登入時間會改人員表
+    var c = cached_('config', config_), ppl = cached_('people', people_), user = auth_(q.key, c, ppl);
     if (!user) return { ok: false, error: 'auth' };
     var role = user.role;
     var fn = ACTIONS[action]; if (!fn && action !== 'changePin') return { ok: false, error: '不支援的動作' };
-    if (action === 'changePin') { var cp = changePin_(q, user); cp.ok = true; return cp; }
+    if (action === 'changePin') { var cp = changePin_(q, user); bumpVer_(); cp.ok = true; return cp; }
     if (!user.legacy) {   // 回報人以登入者姓名為準,不可冒名
       if (action === 'report' && q.data) q.data.by = user.name;
       if (action === 'deleteReport') q.by = user.name;
     }
     var sc = role === 'sub' || role === 'sv' ? scopeOf_(user.scope) : null;
     if (sc) subCheck_(action, q, user, sc, role);
-    var lock = null;
+    var lock = null, out;
     if (WRITES[action]) { lock = LockService.getScriptLock(); lock.waitLock(25000); }
     try {
-      q._me = user.name; var out = fn(q, role, c) || {}; if (sc) out = subFilter_(action, out, sc, role); out.ok = true; out.me = user.name; out.legacy = user.legacy;
+      q._me = user.name; out = fn(q, role, c) || {}; if (sc) out = subFilter_(action, out, sc, role); out.ok = true; out.me = user.name; out.legacy = user.legacy;
       if (WRITES[action]) audit_(user.name, role, action, str_(q.id) || str_(q.pid) || '');
-      return out;
-    } finally { if (lock) lock.releaseLock(); }
+    } finally { if (!READ_ONLY[action]) bumpVer_(); if (lock) lock.releaseLock(); }
+    // 寫入後順便帶回最新資料,App 不用再呼叫一次 load(省一次來回)
+    if (q.withLoad && !READ_ONLY[action] && (!sc || role === 'sub' || role === 'sv')) {
+      try {
+        var wl = q.withLoad, ld = ACTIONS.load({ from: str_(wl.from), to: str_(wl.to) || '9999-12', lite: !!wl.lite }, role, config_());
+        if (sc) ld = subFilter_('load', ld, sc, role);
+        ld.me = user.name; ld.legacy = user.legacy; out.load = ld;
+      } catch (eL) { }
+    }
+    return out;
   } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 }
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
