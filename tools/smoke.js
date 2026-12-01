@@ -85,7 +85,7 @@ ok(Array.isArray(r.config.samples)&&r.config.samples.includes('CLSM')&&r.config.
 
 // 9. 今日未施工(週日休假/雨天停工)與刪除權限
 r=m.call({key:'field123',action:'report',data:{pid:'ntpu',date:'2026-11-08',by:'t',am:'雨',pm:'雨',nowork:'週日休假'}});ok(r.ok&&r.id,'未施工回報送出');
-r=m.call({key:'field123',action:'load',lite:true,from:ym,to:'9999-12'});const nw=r.reports.find(x=>x.date==='2026-11-08'&&x.pid==='ntpu');ok(nw&&nw.nowork==='週日休假','未施工原因可讀回');
+r=m.call({key:'field123',action:'load',lite:true,from:'2026-11',to:'9999-12'});const nw=r.reports.find(x=>x.date==='2026-11-08'&&x.pid==='ntpu');ok(nw&&nw.nowork==='週日休假','未施工原因可讀回');
 ok(m.call({key:'field123',action:'deleteReport',id}).ok===false,'現場不能刪除');ok(m.call({key:'admin123',action:'deleteReport',id}).ok,'管理者可刪除');
 // 照片打包下載
 {const d0=new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
@@ -218,4 +218,5 @@ ok(!m.call({key:'field123',action:'svSave',pid:'ntpu',date:'2026-11-18',data:{}}
 m.call({key:'admin123',action:'saveProject',project:{id:'xingong-north',direct:63490800}});ok(m.run("projById_('xingong-north').direct")===63490800,'開口契約直接工程費存檔');
 {const n0=m.books.length;const r=m.call({key:'admin123',action:'settle',pid:'yanggong1',site:'實踐國小',download:true});ok(r.ok&&/結算資料_\d{8}\.xlsx$/.test(r.name)&&r.data==='UEsDBA==','結算資料直接下載 Excel');ok(!m.call({key:'field123',action:'settle',pid:'yanggong1',site:'實踐國小',download:true}).ok,'現場不能下載結算資料');}
 {const r=m.call({key:'admin123',action:'settle',pid:'yanggong1',site:'實踐國小',data:true});ok(r.ok&&Array.isArray(r.rows)&&r.site==='實踐國小'&&m.books.length>0,'結算只回傳數字(Excel 在瀏覽器產生,不經雲端)');}
+{const r=m.call({key:'admin123',action:'diary',pid:'ntpu',month:'2026-02'});ok(r.ok&&r.days.length&&r.days[r.days.length-1].date==='2026-02-28','日誌包含月底最後一天');}
 console.log('全部通過');

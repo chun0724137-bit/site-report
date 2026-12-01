@@ -67,7 +67,7 @@ const ok = (c, msg) => { if (c) { pass++; console.log('ok', msg) } else { fail++
   ok(/工程名稱:[\s\S]*承攬廠商:松青營造有限公司[\s\S]*工期：/.test(await page.locator('textarea[aria-label="回報機關文字"]').inputValue()), '回報機關文字');
 
   // 6. 日誌日期逐日排列
-  await ev(() => { S.view = 'diary'; S.dData = null; render() }); await wait(1500);
+  await ev(() => { S.view = 'diary'; S.dMonth = prevMonth(today().slice(0, 7)); S.dData = null; render() }); await wait(1500);
   const ds = await ev(() => [...document.querySelectorAll('.drow .dt b')].map(b => b.textContent));
   ok(ds.length > 1 && new Set(ds).size === ds.length, '日誌每天日期不重複(' + ds.length + ' 天)');
 
@@ -128,6 +128,7 @@ const ok = (c, msg) => { if (c) { pass++; console.log('ok', msg) } else { fail++
     const tk = await ev(async () => (await fetch(G.url, { method: 'POST', body: JSON.stringify({ action: 'login', name: '監造測試', newPin: '1357' }) }).then(r => r.json())).token);
     await page.setViewportSize({ width: 1280, height: 900 });
     await ev(t => { localStorage.clear(); localStorage.setItem('gkey', t) }, tk); await boot(); await wait(1500);
+    await ev(() => { S.svMonth = prevMonth(today().slice(0, 7)); S.svD = null; render() }); await wait(1500);
     const v = await ev(() => ({ role: document.documentElement.dataset.role, view: S.view, nav: [...document.querySelectorAll('nav button')].filter(b => !b.hidden).map(b => b.dataset.v).join() }));
     ok(v.role === 'sv' && v.view === 'sv' && v.nav === 'sv,diary', '監造登入是藍色,只有監造報表與日誌(' + v.nav + ')');
     const ta = page.locator('textarea[aria-label^="二、監督"]'); await ta.fill('抽查模板組立'); await wait(1800);

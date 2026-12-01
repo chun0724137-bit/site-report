@@ -1737,7 +1737,7 @@ function diaryMonth_(pid, ym, site) {
     pp = { ch: [], multi: true };
   }
   var machCols = diaryMachColsFor_(p), sig = sigRows_(), ticks = tickRows_(), vers = p.multi ? [] : planVers_(p), sp = spAll;
-  var lastDay = Utilities.formatDate(new Date(new Date(ym.slice(0, 4), Number(ym.slice(5, 7)), 0).getTime()), tz_(), 'yyyy-MM-dd');
+  var lastDay = ym + '-' + ('0' + new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate()).slice(-2);   // 純日曆計算,不受指令碼時區影響
   var endDate = site ? (info.done || info.plan || (sp.length ? sp[sp.length - 1][0] : '')) : (p.end || (p.approved ? addDays_(start, p.approved - 1 + extAt_(p, '')) : ''));
   var approved = site ? (endDate ? dayDiff_(start, endDate) + 1 : null) : p.approved, ext = site ? 0 : (p.ext || 0);
   var itemList = items.map(function (it) { return { code: it.code, name: it.name, unit: it.unit, contract: qtyAt_(it, pp, lastDay) }; });
