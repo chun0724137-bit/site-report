@@ -104,6 +104,7 @@ const ok = (c, msg) => { if (c) { pass++; console.log('ok', msg) } else { fail++
   // 11. 數量表:開工日前的格子鎖住
   { const T = m.sheets['派工地點'], hd = T.d[0]; const td = await ev(() => today());
     T.d.forEach(r => { if (r[hd.indexOf('工程代號')] === 'yanggong1' && r[hd.indexOf('地點')] === '實踐國小') r[hd.indexOf('開工日')] = td });
+    m.run('bumpVer_()');   // 直接改模擬試算表不會觸發 onEdit,手動讓快取作廢
     await ev(async () => { await reload(false); S.pid = 'yanggong1'; S.view = 'grid'; S.gridSite = '實踐國小'; S.gridMonth = today().slice(0, 7); render() }); await wait(500);
     const st = await ev(d => { const a = [...document.querySelectorAll('.qgrid input.gc[aria-label$=" ' + d.slice(0, 8) + '01"]')], b = document.querySelector('.qgrid input.gc[aria-label$=" ' + d + '"]'); return [a.some(x => x.disabled) && a.every(x => x.disabled || x.closest('td').classList.contains('bad')) && a.some(x => x.value) === !!document.querySelector('.qgrid td.bad'), b && !b.disabled] }, td);
     ok(td.slice(8) === '01' || (st[0] && st[1]), '數量表開工日前的格子不能填');
@@ -196,27 +197,6 @@ const ok = (c, msg) => { if (c) { pass++; console.log('ok', msg) } else { fail++
     await page.locator('.sheet', { hasText: '＋ 新增人員' }).locator('select').selectOption('下包'); await page.locator('input[placeholder^="輸入同仁姓名"]').fill('下包位置測試');
     await page.getByRole('button', { name: '＋ 新增人員' }).click(); await wait(1200);
     ok(await ev(() => { const ed = document.getElementById('scopeEd'), first = [...document.querySelectorAll('#main .entry')].find(x => /已設PIN|待首次登入/.test(x.textContent)); return !!ed && /下包位置測試/.test(ed.textContent) && !!first && (ed.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) }), '新增下包後,範圍設定在人員清單上方'); }
-
-  // 18. 照片:相簿 → 工程 → 選取 → 黏貼表(Word)、資訊板
-  { const t = await ev(() => today());
-    await ev(d => api('report', { data: d }), { pid: 'ntpu', date: t, newId: 'photo-e2e-0001', am: '晴', pm: '晴', work: '柱鋼筋查驗', photos: [1, 2, 3].map(i => ({ url: 'https://drive.google.com/file/d/E2E' + i + '/view', cap: i === 1 ? '柱鋼筋查驗' : '', code: '2.10', name: '鋼筋綁紮', loc: '警衛亭 C3 柱' })) } );
-    await ev(async () => { await reload(true); S.view = 'log'; S.logTab = '照片總覽'; S.ph = null; S.month = today().slice(0, 7); render() }); await wait(300);
-    ok(await page.locator('.ab', { hasText: '三峽北大' }).count() === 1 && /3 張/.test(await page.locator('.ab', { hasText: '三峽北大' }).innerText()), '照片首頁一個工程一本相簿');
-    await page.locator('.ab', { hasText: '三峽北大' }).click(); await wait(200);
-    ok(await page.locator('.pt').count() >= 3 && /鋼筋綁紮/.test(await page.locator('.pt').first().innerText()), '點進工程看到依日期排的照片與工項');
-    await page.getByRole('button', { name: /選取照片/ }).click(); await page.locator('.pt').nth(0).click(); await page.locator('.pt').nth(1).click();
-    ok(/已選 2 張/.test(await page.locator('.phbar').innerText()), '可以選取照片');
-    await page.getByRole('button', { name: '📄 照片黏貼表' }).click(); await wait(200);
-    ok(await page.locator('.prow').count() === 2 && await ev(() => S.paste.rows[0].date.startsWith('11') && S.paste.rows.some(r => r.cap === '柱鋼筋查驗') && S.paste.rows.some(r => r.cap === '')), '黏貼表帶入日期(民國)、說明');
-    const res = await ev(async () => { const cv = document.createElement('canvas'); cv.width = 400; cv.height = 300; cv.getContext('2d').fillRect(0, 0, 50, 50); const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.8)); const u = new Uint8Array(await b.arrayBuffer());
-      const doc = buildPasteDocx(S.paste, S.paste.rows.map(() => ({ bytes: u, w: 400, h: 300 }))); const z = new Uint8Array(await doc.arrayBuffer()), txt = new TextDecoder().decode(z);
-      const st = await stampBoard(S.paste.rows[0].x, u, 'image/jpeg');
-      return { pk: z[0] === 0x50 && z[1] === 0x4b, doc: txt.includes('word/document.xml') && txt.includes('word/media/image2.jpeg') && txt.includes('施工照片黏貼表'), stamp: !!st && st.size > 1000 } });
-    ok(res.pk && res.doc, '照片黏貼表 Word 檔(含照片)');
-    ok(res.stamp, '下載照片時把資訊板畫上去');
-    await ev(() => { S.paste = null; S.ph.selOn = false; render() }); await page.locator('.pt').first().click(); await wait(200);
-    ok(/臺北大學|三峽/.test(await page.locator('.pboard').innerText()) && /松青營造/.test(await page.locator('.pboard').innerText()), '放大照片有資訊板');
-    await ev(() => { S.lb = null; render() }); }
 
   ok(!errors.length, '頁面沒有程式錯誤' + (errors.length ? ':' + errors.slice(0, 3).join(' | ') : ''));
   await browser.close(); srv.close();

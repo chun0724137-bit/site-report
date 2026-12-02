@@ -1671,7 +1671,7 @@ function settleXlsx_(pid, site) {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('現場回報').addItem('重新整理日誌與報表', 'menuDiaries').addItem('產生結算資料…', 'menuSettle').addSeparator().addItem('立即備份', 'menuBackup').addItem('啟用每週自動備份', 'menuSetupBackup').addToUi();
 }
-function menuDiaries() { normalizeProjectsSheet_(); rebuildDiaries_(); }
+function menuDiaries() { bumpVer_(); normalizeProjectsSheet_(); rebuildDiaries_(); }
 function menuSettle() {
   var ui = SpreadsheetApp.getUi(), list = [];
   projects_().forEach(function (p) { if (p.multi) sites_().forEach(function (s) { if (s[0] === p.id && s[2] !== '結案') list.push([p, s[1], s[2]]); }); });

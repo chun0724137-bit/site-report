@@ -203,41 +203,6 @@ img.th{width:44px;height:44px;object-fit:cover;border-radius:6px}
 .lb-backdrop input,.lb-backdrop select,.lb-backdrop textarea,.lb-backdrop .btn:not(.primary){color:#1c2a33;background:#fff}
 .lb-backdrop img{max-width:100%;max-height:72vh;object-fit:contain;border-radius:8px;background:#111}
 .lb-bar{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;width:100%;max-width:600px}
-.lbw{position:relative;display:inline-block;max-width:100%;line-height:0}
-.lbw img{display:block}
-.pboard{position:absolute;left:8px;bottom:8px;background:#fff;color:#000;border-collapse:collapse;font-size:clamp(9px,2.6vw,13px);line-height:1.35;max-width:72%;border:2px solid #222}
-.pboard td{border:1px solid #444;padding:1px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40vw}
-.pboard td:first-child{background:#eee;font-weight:700}
-.alb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.ab{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0;overflow:hidden;text-align:left;cursor:pointer;display:flex;flex-direction:column;color:inherit;font:inherit}
-.ab:hover{border-color:var(--accent)}
-.ab .cv{position:relative;aspect-ratio:4/3;background:var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden}
-.ab .cv img{width:100%;height:100%;object-fit:cover;display:block}
-.ab .none{font-size:28px;opacity:.45}
-.ab .bd{position:absolute;right:6px;top:6px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;border-radius:8px;padding:1px 7px}
-.ab b{padding:6px 8px 0;font-size:14px}
-.ab>span{padding:0 8px 8px;font-size:12px;color:var(--mute)}
-.pday{font-size:14px;font-weight:700;color:var(--accent);margin:12px 0 6px}
-.pday:first-child{margin-top:0}
-.pg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-.pt{position:relative;padding:0;border:0;background:var(--line);aspect-ratio:1;border-radius:6px;overflow:hidden;cursor:pointer}
-.pt img{width:100%;height:100%;object-fit:cover;display:block}
-.pt .lab{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);color:#fff;font-size:11px;padding:2px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
-.pt .tick{position:absolute;left:5px;top:5px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.3);color:#fff;font-size:13px;line-height:18px;text-align:center}
-.pt.on{outline:3px solid var(--accent);outline-offset:-3px}
-.pt.on .tick{background:var(--accent)}
-.phbar{position:sticky;bottom:calc(58px + env(safe-area-inset-bottom,0px));z-index:5;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--card);border:2px solid var(--accent);border-radius:12px;padding:8px 10px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
-.phbar .btn{flex:0 0 auto}
-.lb-backdrop.paste{justify-content:flex-start;overflow-y:auto}
-.psheet{background:var(--card);color:var(--ink);border-radius:12px;padding:14px;width:100%;max-width:760px;display:flex;flex-direction:column;gap:10px}
-.plist{display:flex;flex-direction:column;gap:8px}
-.prow{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px}
-.prow img{width:96px;height:72px;object-fit:cover;border-radius:6px;flex:0 0 96px}
-.prow .pf{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:4px;min-width:0}
-.prow .pf input{padding:5px 8px;font-size:14px;min-width:0}
-.prow .pmv{display:flex;flex-direction:column;gap:4px}
-@media (max-width:560px){.prow{align-items:flex-start}.prow img{width:72px;height:54px;flex-basis:72px}.prow .pf{grid-template-columns:1fr}}
-@media (min-width:600px){.alb{grid-template-columns:repeat(4,minmax(0,1fr))}.pg3{grid-template-columns:repeat(6,minmax(0,1fr))}}
 </style>
 
 <header><div class="wrap"><b>現場回報</b><select id="proj" aria-label="工程"></select><span style="flex:1"></span><button id="viewModeBtn" type="button" class="btn" style="padding:6px 10px;font-size:13px;white-space:nowrap" title="切換手機版 / 電腦版畫面">📱 手機版</button><button id="exitBoss" type="button" class="btn primary" hidden style="margin-left:6px;padding:8px 12px;font-size:14px">← 回到現場回報</button><button id="logout" type="button" class="btn" hidden style="margin-left:6px;padding:6px 10px;font-size:13px;white-space:nowrap">登出</button></div></header>
@@ -1079,8 +1044,8 @@ const WEEKDAYS=["日","一","二","三","四","五","六"];
 function wkOf(d){const dt=new Date(String(d)+"T00:00:00");return Number.isNaN(dt.getTime())?"":"("+WEEKDAYS[dt.getDay()]+")"}
 function photosOf(r){
   const a=[],seen=new Set();
-  (r.photos||[]).forEach(x=>{if(x&&x.url&&!seen.has(x.url)){seen.add(x.url);a.push({url:x.url,cap:x.cap||r.work||"現場照片",note:x.cap||"",date:r.date,site:r.site||"",pid:r.pid,code:x.code||"",name:x.name||"",loc:x.loc||r.place||"",by:r.by||""})}});
-  (r.entries||[]).forEach(e=>{if(e&&e.photo&&!seen.has(e.photo)){seen.add(e.photo);a.push({url:e.photo,cap:(e.code&&e.code!=="-"?e.code+" ":"")+e.name+(e.loc?"｜"+e.loc:"")+(e.qty!==""?" "+fmt(e.qty)+(e.unit||""):""),date:r.date,site:r.site||"",pid:r.pid,code:e.code||"",name:e.name||"",loc:e.loc||r.place||"",by:r.by||""})}});
+  (r.photos||[]).forEach(x=>{if(x&&x.url&&!seen.has(x.url)){seen.add(x.url);a.push({url:x.url,cap:x.cap||r.work||"現場照片",date:r.date,site:r.site||""})}});
+  (r.entries||[]).forEach(e=>{if(e&&e.photo&&!seen.has(e.photo)){seen.add(e.photo);a.push({url:e.photo,cap:(e.code&&e.code!=="-"?e.code+" ":"")+e.name+(e.loc?"｜"+e.loc:"")+(e.qty!==""?" "+fmt(e.qty)+(e.unit||""):""),date:r.date,site:r.site||""})}});
   return a;
 }
 function workBrief(r){
@@ -1121,21 +1086,15 @@ function photoGrid(ph,title){
 }
 function renderLightbox(){
   if(!S.lb||!S.lb.list||!S.lb.list.length)return null;
-  const {list,idx,title}=S.lb,cur=list[idx]||list[0],can=!!cur.pid,bo=can&&phBoardOn();
-  const go=d=>{S.lb.idx=(idx+d+list.length)%list.length;render()};
-  const wrap=h("div",{class:"lbw"},h("img",{src:photoUrlLarge(cur.url),alt:cur.cap||"現場照片"}),bo?boardEl(cur):null);
-  let sx=null;wrap.addEventListener("touchstart",e=>{sx=e.touches[0].clientX},{passive:true});wrap.addEventListener("touchend",e=>{if(sx===null||list.length<2)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>50)go(dx<0?1:-1)});
-  const cap=cur.name?((cur.code&&cur.code!=="-"?cur.code+" ":"")+cur.name+(cur.loc?"｜"+cur.loc:"")+(cur.note&&cur.note!==cur.name?"｜"+cur.note:"")):(cur.cap||"現場照片");
+  const {list,idx,title}=S.lb,cur=list[idx]||list[0];
   return h("div",{class:"lb-backdrop",onclick:e=>{if(e.target.classList.contains("lb-backdrop")){S.lb=null;render()}}},
-    h("div",{class:"lb-bar"},h("b",{},(title?title+"｜":"")+(cur.date?cur.date.slice(5).replace("-","/")+" ":"")+(idx+1)+" / "+list.length),h("button",{type:"button",class:"btn",onclick:()=>{S.lb=null;render()}},"✕ 關閉")),
-    wrap,
-    h("div",{style:"font-size:15px;font-weight:600;text-align:center"},cap),
-    S.phBusy?h("div",{class:"note",style:"color:#fff"},"⏳ "+S.phBusy):null,
+    h("div",{class:"lb-bar"},h("b",{},(title?title+"｜":"")+(idx+1)+" / "+list.length),h("button",{type:"button",class:"btn",onclick:()=>{S.lb=null;render()}},"✕ 關閉")),
+    h("img",{src:photoUrlLarge(cur.url),alt:cur.cap||"現場照片"}),
+    h("div",{style:"font-size:15px;font-weight:600;text-align:center"},cur.cap||"現場照片"),
     h("div",{class:"lb-bar"},
-      list.length>1?h("button",{type:"button",class:"btn",onclick:()=>go(-1)},"◀ 上一張"):null,
-      can?h("button",{type:"button",class:"btn","aria-pressed":String(bo),onclick:()=>{ls.set("phBoard",bo?"0":"1");render()}},bo?"資訊板 關":"資訊板 開"):null,
-      can?h("button",{type:"button",class:"btn primary",disabled:S.phBusy?true:null,onclick:()=>phDownload([cur],bo)},bo?"⬇ 下載(含資訊板)":"⬇ 下載"):h("a",{href:cur.url,target:"_blank",rel:"noopener",class:"btn primary",style:"text-decoration:none"},"開啟雲端原圖 ↗"),
-      list.length>1?h("button",{type:"button",class:"btn",onclick:()=>go(1)},"下一張 ▶"):null));
+      list.length>1?h("button",{type:"button",class:"btn",onclick:()=>{S.lb.idx=(idx-1+list.length)%list.length;render()}},"◀ 上一張"):null,
+      h("a",{href:cur.url,target:"_blank",rel:"noopener",class:"btn primary",style:"text-decoration:none"},"開啟雲端原圖 ↗"),
+      list.length>1?h("button",{type:"button",class:"btn",onclick:()=>{S.lb.idx=(idx+1)%list.length;render()}},"下一張 ▶"):null));
 }
 
 function viewLog(){const p=proj(),out=[];
@@ -1145,8 +1104,6 @@ function viewLog(){const p=proj(),out=[];
     out.push(h("div",{class:"row"},h("button",{type:"button",class:"btn",style:"flex:0 0 auto",onclick:()=>{S.view="all";render();window.scrollTo(0,0)}},"← 回到總覽"),pbtns));
   }
   const m=h("input",{id:"f_month",type:"month"});m.value=S.month;m.addEventListener("change",()=>{S.month=m.value||today().slice(0,7);render()});
-  const logSeg=()=>seg(S.sub?["每日紀錄與照片","照片總覽"]:["每日紀錄與照片","數量表","照片總覽"],S.logTab||"每日紀錄與照片",v=>{S.logTab=v;render()});
-  if(S.logTab==="照片總覽"){out.push(logSeg());if(S.phBusy)out.push(h("div",{class:"msg"},"⏳ "+S.phBusy));if(S.flash)out.push(h("div",{class:"msg ok"},S.flash));return out.concat(viewAlbums(m))}
   const allMonth=rowsFor(p.id,S.month);
   const allSites=[...new Set([...(p.siteInfo||[]).map(s=>s.name),...(p.sites||[]),...allMonth.map(r=>r.site).filter(Boolean)])];
   if(p.multi&&allSites.length){
@@ -1157,8 +1114,9 @@ function viewLog(){const p=proj(),out=[];
   }
   const rs=allMonth.filter(r=>!S.logSite||r.site===S.logSite);
   if(S.sub&&S.logTab==="數量表")S.logTab="每日紀錄與照片";
-  out.push(logSeg());
+  out.push(seg(S.sub?["每日紀錄與照片","照片總覽"]:["每日紀錄與照片","數量表","照片總覽"],S.logTab||"每日紀錄與照片",v=>{S.logTab=v;render()}));
   if(S.logTab==="數量表")return out.concat(viewQty(p,m,rs));
+  if(S.logTab==="照片總覽")return out.concat(viewPhotos(p,m,rs));
   out.push(h("section",{class:"card"},
     h("div",{class:"row"},h("b",{},(p.short||p.name)+(S.logSite?"｜"+S.logSite:"")),h("span",{class:"note"},"點選日期即可展開當日照片與明細")),
     h("div",{class:"row"},h("label",{class:"f"},"月份",m),
@@ -1439,188 +1397,10 @@ function photoZipCard(p){const Z=S.zip=S.zip||{unit:"日",date:today(),site:""};
   sec.append(h("div",{class:"row"},...row),btns,st);
   sec.append(h("p",{class:"note"},"每天"+(p.multi?"每張派工單":"")+"自動建一個資料夾:日期_"+(p.multi?"派工單_":"")+"今日工作項目,例:20261116_"+(p.multi?"實踐國小_":"")+"AC刨除。裡面的照片:現場有寫說明的用「日期_"+(p.multi?"派工單_":"")+"說明」,沒寫的用「資料夾名_1、_2…」。"));
   return sec}
-// ---- 照片:相簿式總覽(工程 → 派工單 → 日期),資訊板、照片黏貼表 ----
-function allPhotos(){const a=[];S.reports.forEach(r=>photosOf(r).forEach(x=>a.push(x)));return a}
-function phLabel(x){return x.name||"其他"}
-function rocDate(d){const m=String(d||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return m?(Number(m[1])-1911)+"/"+m[2]+"/"+m[3]:String(d||"")}
-function boardRows(x){const p=S.projects.find(y=>y.id===x.pid)||{};
-  return[["工程名稱",p.name||p.short||""],["施工位置",x.loc||x.site||p.place||""],["日　　期",rocDate(x.date)],["施工內容",x.name||x.cap||""],["施工廠商",p.company||"松青營造有限公司"]]}
-function boardEl(x){return h("table",{class:"pboard"},boardRows(x).map(([k,v])=>h("tr",{},h("td",{},k),h("td",{},v))))}
-const phBoardOn=()=>ls.get("phBoard","1")!=="0";
-function phRange(mode){const t=today();if(mode==="今天")return[t,t];return weekRange(t)}
-function phTile(x,list,idx,title){const P=S.ph,on=P.selOn,picked=P.sel.includes(x.url);
-  return h("button",{type:"button",class:"pt"+(picked?" on":""),"aria-pressed":on?String(picked):null,"aria-label":phLabel(x)+" "+x.date,onclick:()=>{if(on){P.sel=picked?P.sel.filter(u=>u!==x.url):P.sel.concat(x.url);render()}else{S.lb={list,idx,title};render()}}},
-    h("img",{src:photoUrl(x.url),alt:x.cap||"現場照片",loading:"lazy",decoding:"async"}),on?h("span",{class:"tick"},picked?"✓":""):null,h("span",{class:"lab"},phLabel(x)))}
-function phDays(list,title,showWho){const out=[];const by=new Map();list.forEach(x=>{const k=x.date+"|"+(showWho?x.pid+"|"+x.site:"");if(!by.has(k))by.set(k,[]);by.get(k).push(x)});
-  [...by.entries()].sort((a,b)=>a[0]<b[0]?1:-1).forEach(([k,xs])=>{const x0=xs[0],p=S.projects.find(y=>y.id===x0.pid)||{};const who=[...new Set(xs.map(x=>x.by).filter(Boolean))].join("、");
-    out.push(h("div",{class:"pday"},"📅 "+x0.date.slice(5).replace("-","/")+wkOf(x0.date)+(showWho?"｜"+(p.short||p.name||"")+(x0.site?" "+x0.site:""):"")+"｜"+xs.length+" 張"+(who&&!S.sub?"｜回報:"+who:"")),
-      h("div",{class:"pg3"},xs.map(x=>phTile(x,list,list.indexOf(x),title))))});return out}
-function viewAlbums(m){const P=S.ph=S.ph||{lv:"home",pid:"",site:"",mode:"相簿",f:"",sel:[],selOn:false};const out=[];
-  const all=allPhotos(),inMonth=all.filter(x=>String(x.date).startsWith(S.month));
-  const pj=S.projects.find(y=>y.id===P.pid);if(P.lv!=="home"&&!pj){P.lv="home"}
-  const top=h("section",{class:"card"});out.push(top);
-  const back=t=>h("button",{type:"button",class:"btn",style:"flex:0 0 auto",onclick:()=>{P.f="";if(P.lv==="site"){P.lv="proj";P.site=""}else{P.lv="home";P.pid=""}P.sel=[];P.selOn=false;render();window.scrollTo(0,0)}},"← "+t);
-  const chips=(opts,cur,f)=>h("div",{class:"sug"},opts.map(o=>h("button",{type:"button",class:"tag"+(o===cur?" on":""),"aria-pressed":String(o===cur),onclick:()=>f(o)},o)));
-  let list=[],title="";
-  if(P.lv==="home"){
-    top.append(h("h2",{},"📷 照片"),chips(["工程相簿","今天","本週"],P.mode==="相簿"?"工程相簿":P.mode,o=>{P.mode=o==="工程相簿"?"相簿":o;P.sel=[];P.selOn=false;render()}));
-    if(P.mode==="相簿"){top.append(h("label",{class:"f"},"月份",m));
-      const ps=S.projects.filter(p=>!isDoneP(p)||inMonth.some(x=>x.pid===p.id)).map(p=>{const xs=inMonth.filter(x=>x.pid===p.id);return{p,xs,last:xs.reduce((a,x)=>x.date>a?x.date:a,"")}}).sort((a,b)=>a.last===b.last?0:a.last<b.last?1:-1);
-      const g=h("div",{class:"alb"});
-      ps.forEach(({p,xs,last})=>{const cover=xs.filter(x=>x.date===last).slice(-1)[0],tn=xs.filter(x=>x.date===today()).length,ns=p.multi?new Set(xs.map(x=>x.site).filter(Boolean)).size:0;
-        g.append(h("button",{type:"button",class:"ab",onclick:()=>{P.pid=p.id;P.lv="proj";P.site="";P.f="";P.sel=[];P.selOn=false;render();window.scrollTo(0,0)}},
-          h("div",{class:"cv"},cover?h("img",{src:photoUrl(cover.url),alt:"",loading:"lazy"}):h("span",{class:"none"},"📷"),tn?h("span",{class:"bd"},"今天 +"+tn):null),
-          h("b",{},p.short||p.name),h("span",{},xs.length?(p.multi?ns+" 張派工單｜":"")+xs.length+" 張｜最近 "+last.slice(5).replace("-","/"):"這個月沒有照片")))});
-      top.append(g);if(!ps.length)top.append(h("p",{class:"note"},"還沒有工程。"));return out}
-    const [a,b]=phRange(P.mode);list=all.filter(x=>x.date>=a&&x.date<=b);title=P.mode;
-    if(a<G.from+"-01")S.g.ensure(a.slice(0,7));
-    top.append(h("p",{class:"note"},list.length?(P.mode==="今天"?"今天所有工程的照片,共 ":a.slice(5).replace("-","/")+" ~ "+b.slice(5).replace("-","/")+" 所有工程的照片,共 ")+list.length+" 張。":(P.mode==="今天"?"今天還沒有照片。":"這週還沒有照片。")));
-    if(list.length){const sec=h("section",{class:"card"},...phDays(list,title,true)),bar=phSelBar(list);out.push(...(S.ph.selOn?[sec,bar]:[bar,sec]))}
-    return out}
-  const p=pj;
-  if(P.lv==="proj"&&p.multi){
-    top.append(h("div",{class:"row",style:"align-items:center"},back("所有工程"),h("b",{style:"flex:1"},(p.short||p.name)+"｜派工單")),h("label",{class:"f"},"月份",m));
-    const xsP=inMonth.filter(x=>x.pid===p.id),names=[...new Set([...xsP.map(x=>x.site||""),...(p.siteInfo||[]).filter(s=>s.status==="施工中").map(s=>s.name)])];
-    const ss=names.map(n=>{const xs=xsP.filter(x=>(x.site||"")===n);return{n,xs,last:xs.reduce((a,x)=>x.date>a?x.date:a,"")}}).sort((a,b)=>a.last===b.last?a.n.localeCompare(b.n):a.last<b.last?1:-1);
-    const g=h("div",{class:"alb"});
-    ss.forEach(({n,xs,last})=>{const cover=xs.filter(x=>x.date===last).slice(-1)[0],tn=xs.filter(x=>x.date===today()).length;
-      g.append(h("button",{type:"button",class:"ab",onclick:()=>{P.site=n;P.lv="site";P.f="";P.sel=[];P.selOn=false;render();window.scrollTo(0,0)}},
-        h("div",{class:"cv"},cover?h("img",{src:photoUrl(cover.url),alt:"",loading:"lazy"}):h("span",{class:"none"},"📷"),tn?h("span",{class:"bd"},"今天 +"+tn):null),
-        h("b",{},n||"(沒有派工單)"),h("span",{},xs.length?xs.length+" 張｜最近 "+last.slice(5).replace("-","/"):"這個月沒有照片")))});
-    top.append(g);if(!ss.length)top.append(h("p",{class:"note"},"這個月沒有照片。"));
-    out.push(photoZipCard(p));return out}
-  // 一個工程(或一張派工單)的照片
-  const base=inMonth.filter(x=>x.pid===p.id&&(!p.multi||(x.site||"")===P.site));
-  const cnt={};base.forEach(x=>{const k=phLabel(x);cnt[k]=(cnt[k]||0)+1});
-  const labs=Object.keys(cnt).sort((a,b)=>a==="其他"?1:b==="其他"?-1:cnt[b]-cnt[a]);if(P.f&&!labs.includes(P.f))P.f="";
-  list=base.filter(x=>!P.f||phLabel(x)===P.f);title=(p.short||p.name)+(P.site?" "+P.site:"");
-  top.append(h("div",{class:"row",style:"align-items:center"},back(p.multi?"派工單":"所有工程"),h("b",{style:"flex:1"},title+"｜"+base.length+" 張")),h("label",{class:"f"},"月份",m));
-  if(labs.length>1)top.append(chips(["全部",...labs.slice(0,12)],P.f||"全部",o=>{P.f=o==="全部"?"":o;render()}));
-  if(!list.length)top.append(h("p",{class:"note"},"這個月沒有照片。現場在回報頁的「現場照片」或施工項目附上照片後,會出現在這裡。"));
-  else{const sec=h("section",{class:"card"},...phDays(list,title,false)),bar=phSelBar(list);out.push(...(P.selOn?[sec,bar]:[bar,sec]))}
-  if(!p.multi)out.push(photoZipCard(p));
-  return out}
-function phSelBar(list){const P=S.ph,n=P.sel.length;
-  if(!P.selOn)return h("div",{class:"row",style:"justify-content:flex-end"},h("button",{type:"button",class:"btn",style:"flex:0 0 auto",onclick:()=>{P.selOn=true;P.sel=[];render()}},"☑ 選取照片(做黏貼表、下載)"));
-  const all=list.every(x=>P.sel.includes(x.url));
-  return h("div",{class:"phbar"},h("b",{style:"flex:1"},"已選 "+n+" 張"),
-    h("button",{type:"button",class:"btn",onclick:()=>{P.sel=all?P.sel.filter(u=>!list.some(x=>x.url===u)):[...new Set(P.sel.concat(list.map(x=>x.url)))];render()}},all?"全不選":"全選"),
-    h("button",{type:"button",class:"btn primary",disabled:n?null:true,onclick:()=>{S.paste={rows:phPicked().map(x=>({x,date:rocDate(x.date),loc:x.loc||x.site||"",item:x.name?((x.code&&x.code!=="-"?x.code+" ":"")+x.name):"",cap:x.note&&x.note!==x.name?x.note:(x.name?"":x.cap||"")})),per:Number(ls.get("pastePer","3"))||3,title:(S.projects.find(y=>y.id===phPicked()[0].pid)||{}).name||""};render()}},"📄 照片黏貼表"),
-    h("button",{type:"button",class:"btn",disabled:n?null:true,onclick:()=>phDownload(phPicked(),true)},"⬇ 下載(含資訊板)"),
-    h("button",{type:"button",class:"btn",onclick:()=>{P.selOn=false;P.sel=[];render()}},"取消"))}
-function phPicked(){const m=new Map();allPhotos().forEach(x=>m.set(x.url,x));return S.ph.sel.map(u=>m.get(u)).filter(Boolean).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}
-// 從後台取原圖(每次 6 張)
-async function phFetch(list,onProg){const out=[];for(let i=0;i<list.length;i+=6){const part=list.slice(i,i+6);const j=await api("photoByUrl",{urls:part.map(x=>x.url)});
-    (j.files||[]).forEach((f,k)=>{if(f&&f.data){const bin=atob(f.data),u=new Uint8Array(bin.length);for(let q=0;q<bin.length;q++)u[q]=bin.charCodeAt(q);out.push({x:part[k],bytes:u,mime:f.mime||"image/jpeg"})}else out.push({x:part[k],bytes:null})});
-    if(onProg)onProg(Math.min(list.length,i+6),list.length)}return out}
-function loadImg(bytes,mime){return new Promise((res,rej)=>{const u=URL.createObjectURL(new Blob([bytes],{type:mime||"image/jpeg"}));const im=new Image();im.onload=()=>{res(im);setTimeout(()=>URL.revokeObjectURL(u),1000)};im.onerror=()=>rej(new Error("照片讀不出來"));im.src=u})}
-/** 把資訊板畫在照片左下角,回傳 JPEG */
-async function stampBoard(x,bytes,mime){const im=await loadImg(bytes,mime);const W=im.naturalWidth,H=im.naturalHeight,cv=document.createElement("canvas");cv.width=W;cv.height=H;const g=cv.getContext("2d");g.drawImage(im,0,0);
-  const rows=boardRows(x),fs=Math.max(14,Math.round(Math.min(W,H)*0.03)),rh=Math.round(fs*1.7),pad=Math.round(fs*0.45),mg=Math.round(fs*0.8);
-  g.font=fs+"px 'Microsoft JhengHei','PingFang TC','Noto Sans TC',sans-serif";g.textBaseline="middle";
-  const c1=Math.ceil(g.measureText("工程名稱").width)+pad*2,maxV=Math.round(W*0.62)-c1;
-  const fit=s=>{s=String(s||"");if(g.measureText(s).width<=maxV-pad*2)return s;while(s.length&&g.measureText(s+"…").width>maxV-pad*2)s=s.slice(0,-1);return s+"…"};
-  const vals=rows.map(r=>fit(r[1])),c2=Math.min(maxV,Math.max(...vals.map(v=>Math.ceil(g.measureText(v).width)))+pad*2),bw=c1+c2,bh=rh*rows.length,x0=mg,y0=H-mg-bh;
-  g.fillStyle="#fff";g.fillRect(x0,y0,bw,bh);g.fillStyle="#eee";g.fillRect(x0,y0,c1,bh);
-  g.fillStyle="#000";rows.forEach((r,i)=>{g.fillText(r[0],x0+pad,y0+rh*i+rh/2);g.fillText(vals[i],x0+c1+pad,y0+rh*i+rh/2)});
-  g.strokeStyle="#222";g.lineWidth=Math.max(2,Math.round(fs/10));g.strokeRect(x0,y0,bw,bh);g.beginPath();g.moveTo(x0+c1,y0);g.lineTo(x0+c1,y0+bh);for(let i=1;i<rows.length;i++){g.moveTo(x0,y0+rh*i);g.lineTo(x0+bw,y0+rh*i)}g.stroke();
-  return await new Promise(r=>cv.toBlob(b=>r(b),"image/jpeg",0.9))}
-function phFileName(x,i){const p=S.projects.find(y=>y.id===x.pid)||{};return(x.date.replace(/-/g,"")+"_"+(p.short||"")+(x.site?"_"+x.site:"")+"_"+(x.name||x.cap||"照片")).replace(/[\/\\:*?"<>|\s]+/g,"-").slice(0,80)+"_"+(i+1)+".jpg"}
-async function phDownload(list,board){if(!list.length||S.phBusy)return;S.phBusy="讀取照片 0 / "+list.length+" …";render();
-  try{const got=await phFetch(list,(n,t)=>{S.phBusy="讀取照片 "+n+" / "+t+" …";render()});const files=[];
-    for(let i=0;i<got.length;i++){const g=got[i];if(!g.bytes)continue;const b=board?await stampBoard(g.x,g.bytes,g.mime):new Blob([g.bytes],{type:g.mime});files.push(new File([b],phFileName(g.x,i),{type:"image/jpeg"}))}
-    if(!files.length)throw new Error("讀不到照片");
-    if(canShareFiles()&&/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)){try{await navigator.share({files})}catch(e){if(!(e&&e.name==="AbortError"))throw e}}
-    else files.forEach((f,k)=>setTimeout(()=>{const u=URL.createObjectURL(f),a=h("a",{href:u,download:f.name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)},k*300));
-    S.flash="已下載 "+files.length+" 張"+(board?"(含資訊板)":"")+"。"+(files.length<list.length?"有 "+(list.length-files.length)+" 張讀不到。":"")}
-  catch(e){S.err="下載沒有完成:"+(e.message||e)}S.phBusy="";render()}
-// ---- 照片黏貼表:PDF(列印)與 Word ----
-const PASTE_PER=[2,3,4,6];
-function renderPaste(){const A=S.paste;if(!A)return null;
-  const close=()=>{S.paste=null;render()};
-  const per=seg(PASTE_PER.map(n=>n+" 張"),A.per+" 張",v=>{A.per=parseInt(v);ls.set("pastePer",String(A.per));render()});
-  const ti=h("input",{type:"text","aria-label":"工程名稱",value:A.title});ti.addEventListener("input",()=>{A.title=ti.value});
-  const inp=(r,k,lab)=>{const e=h("input",{type:"text","aria-label":lab,value:r[k]||"",placeholder:lab});e.addEventListener("input",()=>{r[k]=e.value});return e};
-  const rows=A.rows.map((r,i)=>h("div",{class:"prow"},h("img",{src:photoUrl(r.x.url),alt:"",loading:"lazy"}),
-    h("div",{class:"pf"},inp(r,"date","日期"),inp(r,"loc","位置"),inp(r,"item","工項"),inp(r,"cap","說明")),
-    h("div",{class:"pmv"},h("button",{type:"button",class:"ib","aria-label":"往前",disabled:i?null:true,onclick:()=>{A.rows.splice(i-1,0,A.rows.splice(i,1)[0]);render()}},"▲"),
-      h("button",{type:"button",class:"ib","aria-label":"往後",disabled:i<A.rows.length-1?null:true,onclick:()=>{A.rows.splice(i+1,0,A.rows.splice(i,1)[0]);render()}},"▼"),
-      h("button",{type:"button",class:"ib","aria-label":"拿掉這張",onclick:()=>{A.rows.splice(i,1);if(!A.rows.length)S.paste=null;render()}},"✕"))));
-  const st=h("span",{class:"note"},A.busy||A.msg||"");
-  return h("div",{class:"lb-backdrop paste",onclick:e=>{if(e.target.classList.contains("lb-backdrop"))close()}},
-    h("div",{class:"psheet"},
-      h("div",{class:"row",style:"align-items:center"},h("b",{style:"flex:1;font-size:17px"},"📄 照片黏貼表("+A.rows.length+" 張,"+Math.ceil(A.rows.length/A.per)+" 頁)"),h("button",{type:"button",class:"btn",style:"flex:0 0 auto",onclick:close},"✕ 關閉")),
-      h("label",{class:"f"},"工程名稱",ti),h("div",{class:"f"},"每頁",per),
-      h("p",{class:"note"},"下面的文字可以直接改,▲▼ 調整順序。"),
-      h("div",{class:"plist"},rows),
-      h("div",{class:"row"},h("button",{type:"button",class:"btn primary",disabled:A.busy?true:null,onclick:()=>pastePdf(A)},"📄 PDF(列印 / 存成 PDF)"),
-        h("button",{type:"button",class:"btn primary",disabled:A.busy?true:null,onclick:()=>pasteWord(A)},"📝 Word"),st)))}
-function pasteGroups(A){const g=[];for(let i=0;i<A.rows.length;i+=A.per)g.push(A.rows.slice(i,i+A.per));return g}
-function pasteInfo(r){return[["日期",r.date],["位置",r.loc],["工項",r.item],["說明",r.cap]]}
-function pastePdf(A){let pr=document.getElementById("printModal");if(pr)pr.remove();
-  let ps=document.getElementById("pasteStyle");if(!ps){ps=h("style",{id:"pasteStyle"},`
-    #printModal{position:fixed;inset:0;z-index:130;background:#dde2e6;overflow-y:auto;color:#000;font-family:"標楷體","DFKai-SB","Kaiti TC",serif}
-    #printModal .pbar{position:sticky;top:0;z-index:10;background:#1c2a33;color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-family:var(--font)}
-    #printModal .pp{width:190mm;height:277mm;margin:12px auto;background:#fff;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:3mm;box-sizing:border-box}
-    #printModal .pp h3{margin:0;text-align:center;font-size:20pt;letter-spacing:8px}
-    #printModal .ph2{display:flex;justify-content:space-between;font-size:11pt}
-    #printModal .blk{display:flex;border:1px solid #000;flex:0 0 auto}
-    #printModal .blk .im{flex:0 0 62%;display:flex;align-items:center;justify-content:center;border-right:1px solid #000;overflow:hidden;min-height:0}
-    #printModal .blk .im img{max-width:100%;object-fit:contain}
-    #printModal .blk table{flex:1;border-collapse:collapse;font-size:11pt}
-    #printModal .blk td{border-bottom:1px solid #000;padding:2mm;vertical-align:middle;word-break:break-all}
-    #printModal .blk td.k{width:12mm;border-right:1px solid #000;text-align:center;background:#f3f3f3}
-    #printModal .grid{display:grid;grid-template-columns:1fr 1fr;gap:3mm}
-    #printModal .cell{display:flex;flex-direction:column;border:1px solid #000}
-    #printModal .cell .im{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:0;border-bottom:1px solid #000}
-    #printModal .cell .im img{max-width:100%;object-fit:contain}
-    @media screen and (max-width:820px){#printModal .pp{zoom:.47}}
-    #printModal .cell table{border-collapse:collapse;font-size:10pt;width:100%}
-    #printModal .cell td{padding:1mm 2mm;border-top:1px solid #ccc;word-break:break-all}
-    #printModal .cell td.k{width:10mm;background:#f3f3f3}
-    @media print{@page{size:A4 portrait;margin:10mm}body>*:not(#printModal){display:none!important}#printModal{position:static;overflow:visible;background:#fff}#printModal .pbar{display:none!important}#printModal .pp{margin:0;box-shadow:none;page-break-after:always;break-after:page}#printModal .pp:last-child{page-break-after:auto;break-after:auto}}`);document.head.append(ps)}
-  const groups=pasteGroups(A),big=A.per<=3,bh=(277-24)/A.per-3,ch=(277-24)/(A.per/2)-3;
-  const pages=groups.map((g,pi)=>h("div",{class:"pp"},h("h3",{},"施工照片黏貼表"),h("div",{class:"ph2"},h("span",{},"工程名稱:"+A.title),h("span",{},"第 "+(pi+1)+" 頁,共 "+groups.length+" 頁")),
-    big?h("div",{style:"display:flex;flex-direction:column;gap:3mm"},...g.map(r=>h("div",{class:"blk",style:"height:"+bh+"mm"},h("div",{class:"im"},h("img",{src:photoUrlLarge(r.x.url),alt:"",style:"max-height:"+(bh-1)+"mm"})),h("table",{},pasteInfo(r).map(([k,v])=>h("tr",{},h("td",{class:"k"},k),h("td",{},v)))))),...Array.from({length:A.per-g.length},()=>h("div",{class:"blk",style:"visibility:hidden;height:"+bh+"mm"})))
-      :h("div",{class:"grid",style:"grid-template-rows:repeat("+(A.per/2)+","+ch+"mm)"},...g.map(r=>h("div",{class:"cell",style:"height:"+ch+"mm"},h("div",{class:"im"},h("img",{src:photoUrlLarge(r.x.url),alt:"",style:"max-height:"+(ch-24)+"mm"})),h("table",{},pasteInfo(r).map(([k,v])=>h("tr",{},h("td",{class:"k"},k),h("td",{},v)))))))));
-  const modal=h("div",{id:"printModal"},h("div",{class:"pbar"},h("b",{style:"flex:1;font-size:15px"},"照片黏貼表(共 "+groups.length+" 頁)"),
-    h("button",{type:"button",class:"btn primary",style:"padding:8px 14px;font-size:14px",onclick:()=>window.print()},"🖨️ 列印 / 儲存成 PDF"),
-    h("button",{type:"button",class:"btn",style:"padding:8px 14px;font-size:14px;background:#fff;color:#1c2a33",onclick:()=>modal.remove()},"✕ 關閉預覽")),...pages);
-  document.body.append(modal)}
-// Word(.docx):照片從後台取原圖,在瀏覽器組檔案
-async function pasteWord(A){if(A.busy)return;A.msg="";A.busy="讀取照片 0 / "+A.rows.length+" …";render();
-  try{const got=await phFetch(A.rows.map(r=>r.x),(n,t)=>{A.busy="讀取照片 "+n+" / "+t+" …";render()});
-    const imgs=[];for(let i=0;i<got.length;i++){const g=got[i];if(!g.bytes){imgs.push(null);continue}let w=4,hh=3;try{const im=await loadImg(g.bytes,g.mime);w=im.naturalWidth;hh=im.naturalHeight}catch(e){}imgs.push({bytes:g.bytes,w,h:hh})}
-    A.busy="產生 Word 中…";render();
-    const blob=buildPasteDocx(A,imgs),name=(A.title||"施工照片").replace(/[\/\\:*?"<>|]+/g,"-").slice(0,40)+"_照片黏貼表.docx";
-    const handle=await S.dl.pick(name).catch(e=>{throw e});await S.dl.save({filename:name,data:blob,handle});
-    A.msg="✅ 已下載 Word"+(imgs.some(x=>!x)?"(有照片讀不到,留白)":"")+"。"}
-  catch(e){A.msg=e&&e.code==="declined"?"":"沒有完成:"+(e.message||e)}A.busy="";render()}
-function buildPasteDocx(A,imgs){const enc=new TextEncoder(),X=xEsc,CM=360000;let pid=0;const media=[];
-  const run=(t,o)=>'<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="標楷體"/>'+(o&&o.b?'<w:b/>':'')+'<w:sz w:val="'+((o&&o.sz)||22)+'"/></w:rPr><w:t xml:space="preserve">'+X(t||"")+'</w:t></w:r>';
-  const para=(inner,o)=>'<w:p><w:pPr><w:spacing w:before="0" w:after="0"/>'+(o&&o.jc?'<w:jc w:val="'+o.jc+'"/>':'')+'</w:pPr>'+inner+'</w:p>';
-  const pic=(i,maxW,maxH)=>{const im=imgs[i];if(!im)return para(run("(照片讀不到)"),{jc:"center"});const ar=im.w/im.h;let w=maxW,hh=w/ar;if(hh>maxH){hh=maxH;w=hh*ar}const cx=Math.round(w*CM),cy=Math.round(hh*CM);pid++;const rid="rIdImg"+pid;media.push({rid,name:"image"+pid+".jpeg",bytes:im.bytes});
-    return para('<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+pid+'" name="照片'+pid+'"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+pid+'" name="image'+pid+'.jpeg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="'+rid+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>',{jc:"center"})};
-  const tw=cm=>Math.round(cm*567),bd='<w:tblBorders><w:top w:val="single" w:sz="8"/><w:left w:val="single" w:sz="8"/><w:bottom w:val="single" w:sz="8"/><w:right w:val="single" w:sz="8"/><w:insideH w:val="single" w:sz="6"/><w:insideV w:val="single" w:sz="6"/></w:tblBorders>';
-  const tc=(wcm,inner,o)=>'<w:tc><w:tcPr><w:tcW w:w="'+tw(wcm)+'" w:type="dxa"/>'+(o&&o.vm?'<w:vMerge'+(o.vm==="r"?' w:val="restart"':'')+'/>':'')+(o&&o.fill?'<w:shd w:val="clear" w:color="auto" w:fill="'+o.fill+'"/>':'')+'<w:vAlign w:val="center"/></w:tcPr>'+(inner||para(""))+'</w:tc>';
-  const tbl=(cols,rowsXml)=>'<w:tbl><w:tblPr><w:tblW w:w="'+tw(cols.reduce((a,b)=>a+b,0))+'" w:type="dxa"/><w:jc w:val="center"/>'+bd+'<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'+cols.map(c=>'<w:gridCol w:w="'+tw(c)+'"/>').join("")+'</w:tblGrid>'+rowsXml+'</w:tbl>';
-  const tr=(cells,hcm)=>'<w:tr>'+(hcm?'<w:trPr><w:trHeight w:val="'+tw(hcm)+'" w:hRule="exact"/><w:cantSplit/></w:trPr>':'<w:trPr><w:cantSplit/></w:trPr>')+cells+'</w:tr>';
-  const W=18.4,H=25.4,head=(pi,n)=>para(run("施工照片黏貼表",{b:1,sz:36}),{jc:"center"})+para(run("工程名稱:"+(A.title||""),{sz:22})+run("　　第 "+(pi+1)+" 頁,共 "+n+" 頁",{sz:20}));
-  const groups=pasteGroups(A);let body="",idx=0;
-  groups.forEach((g,pi)=>{body+=head(pi,groups.length);
-    if(A.per<=3){const bh=(H-2.2)/A.per-0.25,pw=11.4,kw=1.6,vw=W-pw-kw;
-      g.forEach(r=>{const i=idx++;const info=pasteInfo(r),rh=bh/4;
-        body+=tbl([pw,kw,vw],info.map(([k,v],j)=>tr(tc(pw,j?null:pic(i,pw-0.3,bh-0.3),{vm:j?"c":"r"})+tc(kw,para(run(k,{sz:20}),{jc:"center"}),{fill:"F2F2F2"})+tc(vw,para(run(v,{sz:20}))),rh)).join(""))+para("",{});});}
-    else{const rowsN=A.per/2,cw=W/2,bh=(H-2.2)/rowsN-0.3,ih=bh-2.3;let rx="";
-      for(let k=0;k<g.length;k+=2){const pair=[g[k],g[k+1]];rx+=tr(pair.map(r=>{if(!r)return tc(cw,null);const i=idx++;return tc(cw,pic(i,cw-0.4,ih)+pasteInfo(r).map(([a,b])=>para(run(a+":"+(b||""),{sz:18}))).join(""))}).join(""),bh)}
-      body+=tbl([cw,cw],rx)}
-    if(pi<groups.length-1)body+='<w:p><w:r><w:br w:type="page"/></w:r></w:p>'});
-  const doc='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="850" w:bottom="850" w:left="850" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>';
-  const rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+media.map(m=>'<Relationship Id="'+m.rid+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/'+m.name+'"/>').join("")+'</Relationships>';
-  const files=[{name:"[Content_Types].xml",data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')},
-    {name:"_rels/.rels",data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')},
-    {name:"word/document.xml",data:enc.encode(doc)},{name:"word/_rels/document.xml.rels",data:enc.encode(rels)},...media.map(m=>({name:"word/media/"+m.name,data:m.bytes}))];
-  return new Blob([zipStore(files)],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"})}
+function viewPhotos(p,m,rs){const zc=photoZipCard(p);const sec=h("section",{class:"card"},h("h2",{},(p.short||p.name)+"｜照片總覽"),h("label",{class:"f"},"月份",m));let n=0;
+  groupByDay(rs).forEach(g=>{g.ph=g.ph||g.photos||[];if(!g.ph.length)return;n+=g.ph.length;
+    sec.append(h("div",{class:"cat"},"📅 "+g.date+" "+wkOf(g.date)+(g.site?"｜"+g.site:"")+"　🛠 "+g.brief),photoGrid(g.ph,(p.short||p.name)+" "+g.date))});
+  sec.append(h("p",{class:"note"},n?"點照片可放大檢視或開啟雲端原圖。全部照片皆存於 Google 雲端硬碟「現場回報照片」資料夾,依工程、"+(p.multi?"派工單、":"")+"日期分類。":"這個月沒有照片。現場在回報頁的「現場照片」或施工項目附上照片後,會出現在這裡。"));return [zc,sec]}
 function daysAgo(d){return Math.round((new Date(today()+"T00:00:00")-new Date(String(d)+"T00:00:00"))/86400000)}
 function startOfF(p,site){if(!p)return"";if(p.multi){if(!site)return"";const o=(p.siteInfo||[]).find(x=>x.name===site)||{};return o.start||o.pstart||""}return p.start||""}
 function canEditReport(r){const pj=S.projects.find(x=>x.id===r.pid);if(S.sub&&r.by!==S.me)return false;return !!S.g&&(S.canOffice||!!(pj&&pj.nolock)||daysAgo(r.date)<=(S.editDays||7))}
@@ -2853,7 +2633,7 @@ function render(){applyLayoutMode();const main=$("#main");if(!S.loaded){return}
   if(/Line\//i.test(navigator.userAgent)&&["all","people","log"].includes(S.view))out.push(h("div",{class:"msg warn"},"您正在 LINE 內建的瀏覽器,無法下載 Excel。請按右下角「⋮」選「以預設瀏覽器開啟」,用 Safari 開啟後再下載。"));
   if(!p){out.push(h("section",{class:"card"},h("p",{class:"note"},S.db?"還沒有建立任何工程。工程與契約項目建立後,這裡會出現回報畫面。":"無法連到資料庫,請登入 claude.ai 後重新開啟這個頁面。")))}
   else out=out.concat(S.view==="grid"?viewGrid():S.view==="sv"?viewSv():S.view==="prog"?viewProg():S.view==="people"?viewPeople():S.view==="diary"?viewDiary():S.view==="log"?viewLog():S.view==="all"?viewAll():S.view==="set"?viewSet():viewReport());
-  const lb=renderLightbox();if(lb)out.push(lb);const pz=renderPaste();if(pz)out.push(pz);
+  const lb=renderLightbox();if(lb)out.push(lb);
   main.replaceChildren(...out);if(S.view==="set")foldCards(main);if(S.view!=="report")S.flash="";}
 // 設定頁:點區塊標題可以縮起來/展開,記住每個區塊的狀態
 function foldCards(root,only){let st={};try{st=JSON.parse(ls.get("setFold","{}")||"{}")}catch(e){}
@@ -2908,8 +2688,8 @@ const gdb={collection:()=>({add:async d=>{const data=Object.assign({},d);const i
 function photoUrl(v){const m=String(v||"").match(/\/d\/([^/]+)/);return m?"https://drive.google.com/thumbnail?id="+m[1]+"&sz=w400":String(v||"")}
 function photoUrlLarge(v){const m=String(v||"").match(/\/d\/([^/]+)/);return m?"https://drive.google.com/thumbnail?id="+m[1]+"&sz=w1600":String(v||"")}
 let photoSeq=0;
-const gassets={upload:(file,label,cDate,cSite)=>new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=()=>rej(new Error("讀不到照片"));fr.onload=()=>{const img=new Image();img.onerror=()=>rej(new Error("照片格式不支援"));img.onload=()=>{const k=Math.min(1,1920/Math.max(img.width,img.height));const cv=document.createElement("canvas");cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
-  const data=cv.toDataURL("image/jpeg",0.82).split(",")[1];api("upload",photoMeta(data,label,cDate,cSite)).then(j=>res({id:j.url,url:j.url})).catch(rej)};img.src=fr.result};fr.readAsDataURL(file)})};
+const gassets={upload:(file,label,cDate,cSite)=>new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=()=>rej(new Error("讀不到照片"));fr.onload=()=>{const img=new Image();img.onerror=()=>rej(new Error("照片格式不支援"));img.onload=()=>{const k=Math.min(1,1280/Math.max(img.width,img.height));const cv=document.createElement("canvas");cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
+  const data=cv.toDataURL("image/jpeg",0.7).split(",")[1];api("upload",photoMeta(data,label,cDate,cSite)).then(j=>res({id:j.url,url:j.url})).catch(rej)};img.src=fr.result};fr.readAsDataURL(file)})};
 function photoMeta(data,label,cDate,cSite){const p=proj()||{},d=S.draft||{},k=S.pick||{};const t=new Date();const hh=[t.getHours(),t.getMinutes(),t.getSeconds()].map(x=>String(x).padStart(2,"0")).join("")+"_"+(++photoSeq);
   const dt=cDate||d.date||today(),st=cSite!==undefined?cSite:(d.site||"");
   const tag=String(label||k.name||d.work||"現場照片").replace(/^【([^】]*)】/,"$1 ").replace(/[\\/:*?"<>|\r\n\t]+/g," ").replace(/\s+/g," ").trim().slice(0,30).trim();
@@ -2918,8 +2698,8 @@ function photoMeta(data,label,cDate,cSite){const p=proj()||{},d=S.draft||{},k=S.
 async function uploadMany(files,label,onEach,onProgress,cDate,cSite){let done=0,i=0,fail=0;const total=files.length;onProgress&&onProgress(done,total);
   const worker=async()=>{while(i<files.length){const f=files[i++];try{const r=await S.assets.upload(f,label,cDate,cSite);onEach(r)}catch(e){fail++}done++;onProgress&&onProgress(done,total)}};
   await Promise.all([worker(),worker(),worker()]);return fail}
-const gdl={pick:async filename=>{if(!window.showSaveFilePicker||/iPhone|iPad|iPod|Android/i.test(navigator.userAgent))return null;const isW=/\.docx$/i.test(filename);try{return await window.showSaveFilePicker({suggestedName:filename,types:[isW?{description:"Word 檔",accept:{"application/vnd.openxmlformats-officedocument.wordprocessingml.document":[".docx"]}}:{description:"Excel 檔",accept:{"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":[".xlsx"]}}]})}catch(e){if(e&&e.name==="AbortError")throw{code:"declined"};return null}},
-  save:async({filename,data,handle})=>{const b0=data instanceof Blob?data:null,type=(b0&&b0.type)||"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";const b=b0||new Blob([data],{type});
+const gdl={pick:async filename=>{if(!window.showSaveFilePicker||/iPhone|iPad|iPod|Android/i.test(navigator.userAgent))return null;try{return await window.showSaveFilePicker({suggestedName:filename,types:[{description:"Excel 檔",accept:{"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":[".xlsx"]}}]})}catch(e){if(e&&e.name==="AbortError")throw{code:"declined"};return null}},
+  save:async({filename,data,handle})=>{const type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";const b=data instanceof Blob?data:new Blob([data],{type});
   if(handle){const w=await handle.createWritable();await w.write(b);await w.close();return{status:"saved"}}
   if(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)&&navigator.canShare){try{const f=new File([b],filename,{type});if(navigator.canShare({files:[f]})){await navigator.share({files:[f]});return{status:"saved"}}}catch(e){if(e&&e.name==="AbortError")throw{code:"declined"}}}
   const u=URL.createObjectURL(b);const a=document.createElement("a");a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return{status:"saved"}}};
