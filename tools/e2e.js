@@ -198,6 +198,8 @@ const ok = (c, msg) => { if (c) { pass++; console.log('ok', msg) } else { fail++
     await page.getByRole('button', { name: '＋ 新增人員' }).click(); await wait(1200);
     ok(await ev(() => { const ed = document.getElementById('scopeEd'), first = [...document.querySelectorAll('#main .entry')].find(x => /已設PIN|待首次登入/.test(x.textContent)); return !!ed && /下包位置測試/.test(ed.textContent) && !!first && (ed.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) }), '新增下包後,範圍設定在人員清單上方'); }
 
+  ok(await ev(() => { const r = spFill([['2026-12-09', 0.02], ['2026-12-19', 0.05]], '2026-11-30'), g = d => (r.days.find(x => x[0] === d) || [])[1];
+    return r.days.length === 20 && Math.abs(g('2026-11-30') - 0.002) < 1e-9 && Math.abs(g('2026-12-02') - 0.006) < 1e-9 && Math.abs(g('2026-12-14') - 0.035) < 1e-9 && g('2026-12-19') === 0.05 }), '預定進度每 10 天一個數字時平均分到每一天');
   ok(!errors.length, '頁面沒有程式錯誤' + (errors.length ? ':' + errors.slice(0, 3).join(' | ') : ''));
   await browser.close(); srv.close();
   console.log(fail ? '有 ' + fail + ' 項失敗' : '全部通過(' + pass + ' 項)'); process.exit(fail ? 1 : 0);

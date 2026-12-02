@@ -1462,6 +1462,14 @@ function siteAdmin(p){const sec=h("section",{class:"card"},h("h2",{},"派工地�
   return sec}
 // 分案預定進度:讀施工日誌。優先「網圖項目進度表」的每日表(日期、累計預定);每日表空白時,用上面的工作項目
 // (百分比或預估金額、開始第 n 天、日曆天)平均拆成每天;都沒有才讀「附件」分頁的「預計進度」列(每月一份)。
+/** 預定進度只有部分日子有數字(例如網圖每 10 天一個)時,兩點之間的增加量平均分到中間每一天;開工日到第一個數字之間從 0% 起平均分 */
+function spFill(days,start){const ds=(d,n)=>{const t=new Date(d+"T00:00:00Z");t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)},diff=(a,b)=>Math.round((new Date(b+"T00:00:00Z")-new Date(a+"T00:00:00Z"))/864e5);
+  const m=new Map();days.forEach(([d,v])=>{if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&typeof v==="number"&&isFinite(v))m.set(d,v)});const pts=[...m].sort((a,b)=>a[0]<b[0]?-1:1);if(!pts.length)return{days:[],n:0};
+  if(/^\d{4}-\d{2}-\d{2}$/.test(start||"")&&start<pts[0][0]&&pts[0][1]>0)pts.unshift([ds(start,-1),0]);
+  const out=[[pts[0][0],pts[0][1]]];let n=0;
+  for(let i=1;i<pts.length;i++){const [a,va]=pts[i-1],[b,vb]=pts[i],g=diff(a,b);for(let k=1;k<g;k++){out.push([ds(a,k),va+(vb-va)*k/g]);n++}out.push([b,vb])}
+  if(out[0][1]===0&&out.length>1&&start&&out[0][0]<start)out.shift();
+  return{days:out,n}}
 function spSerial(v){if(v instanceof Date)return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0");
   if(typeof v==="number"&&v>20000&&v<80000){const d=XLSX.SSF.parse_date_code(v);return d.y+"-"+String(d.m).padStart(2,"0")+"-"+String(d.d).padStart(2,"0")}
   const m=String(v||"").trim().replace(/\//g,"-").match(/^(\d{2,4})-(\d{1,2})-(\d{1,2})/);if(!m)return "";const y=+m[1]<1000?+m[1]+1911:+m[1];return y+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[3]).padStart(2,"0")}
@@ -1523,6 +1531,7 @@ function sitePlanUpload(p,site){const X=S.sp=S.sp||{};const box=h("div",{class:"
     if(g.err){X.err=g.err;return}
     if(g.kind==="附件"){X.ym=X.ym||g.ym;const nd=X.ym?new Date(+X.ym.slice(0,4),+X.ym.slice(5,7),0).getDate():0;g.days=[];
       for(let d=1;d<=nd;d++){const v=spNum(g.vals[d-1]);if(v!==null&&String(g.vals[d-1]).trim()!=="")g.days.push([X.ym+"-"+String(d).padStart(2,"0"),v>1?v/100:v])}}
+    if(g.days&&g.days.length){const f=spFill(g.days,X.start||"");g.filled=f.n;g.days=f.days}
     if(g.days&&g.days.length&&(!X.from||X.fromAuto)){X.from=g.days[0][0];X.fromAuto=true}};
   fi.addEventListener("change",async()=>{const f=fi.files[0];if(!f)return;try{if(typeof XLSX==="undefined")throw new Error("Excel 讀取元件還在載入,請稍等幾秒再選一次");
     const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});Object.keys(X).forEach(k=>delete X[k]);Object.assign(X,{wb,file:f.name,start:info.start||""});parse();render()}catch(e){X.err="讀取失敗:"+e.message;render()}});
@@ -1537,7 +1546,7 @@ function sitePlanUpload(p,site){const X=S.sp=S.sp||{};const box=h("div",{class:"
     const days=g.days||[],fr=h("input",{type:"date"});fr.value=X.from||"";fr.addEventListener("change",()=>{X.from=fr.value;X.fromAuto=false;render()});
     const use=days.filter(x=>!X.from||x[0]>=X.from),pc=v=>(v*100).toFixed(2)+"%";
     box.append(h("label",{class:"f"},"從哪一天起套用",fr),
-      h("p",{class:"note"},"讀到「"+g.sheet.trim()+"」"+(g.its?"的 "+g.its.length+" 個工作項目算出":"")+(g.adj?"(含停工調整:基準日 "+g.adj.base+")":"")+" "+days.length+" 天的預定進度"+(days.length?"("+days[0][0]+" "+pc(days[0][1])+" → "+days[days.length-1][0]+" "+pc(days[days.length-1][1])+")":"")+"。會寫入 "+use.length+" 天。"));
+      h("p",{class:"note"},"讀到「"+g.sheet.trim()+"」"+(g.its?"的 "+g.its.length+" 個工作項目算出":"")+(g.adj?"(含停工調整:基準日 "+g.adj.base+")":"")+" "+days.length+" 天的預定進度"+(g.filled?"(其中 "+g.filled+" 天是把前後兩個數字之間平均分配補上的)":"")+(days.length?"("+days[0][0]+" "+pc(days[0][1])+" → "+days[days.length-1][0]+" "+pc(days[days.length-1][1])+")":"")+"。會寫入 "+use.length+" 天。"));
     if(g.its)box.append(h("div",{class:"tbl"},h("table",{},h("thead",{},h("tr",{},["工作項目","百分比","開始(第n天)","日曆天"].map(x=>h("th",{},x)))),h("tbody",{},g.its.map(x=>h("tr",{},h("td",{class:"w"},x.name),h("td",{class:"r"},pc(x.pct)),h("td",{class:"r"},fmt(x.s)),h("td",{class:"r"},fmt(x.n))))))));
     box.append(h("button",{type:"button",class:"btn primary",disabled:S.busy||!use.length,onclick:async()=>{try{S.busy=true;render();const j=await api("saveSitePlan",{pid:p.id,site,from:X.from,days:use});
       Object.keys(X).forEach(k=>delete X[k]);X.msg="已寫入「"+site+"」預定進度 "+j.n+" 天("+j.from+" ~ "+j.to+")。";X.ok=true}catch(e){X.msg="沒有寫入成功:"+e.message;X.ok=false}S.busy=false;render()}},"寫入預定進度 "+use.length+" 天"))}
