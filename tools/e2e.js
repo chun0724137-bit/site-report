@@ -200,6 +200,7 @@ const ok = (c, msg) => { if (c) { pass++; console.log('ok', msg) } else { fail++
 
   ok(await ev(() => { const r = spFill([['2026-12-09', 0.02], ['2026-12-19', 0.05]], '2026-11-30'), g = d => (r.days.find(x => x[0] === d) || [])[1];
     return r.days.length === 20 && Math.abs(g('2026-11-30') - 0.002) < 1e-9 && Math.abs(g('2026-12-02') - 0.006) < 1e-9 && Math.abs(g('2026-12-14') - 0.035) < 1e-9 && g('2026-12-19') === 0.05 }), '預定進度每 10 天一個數字時平均分到每一天');
+  ok(await ev(async () => { const j = await api('diary', { pid: 'ntpu', month: today().slice(0, 7) }), d = j.days[0], m = diaryModel(j.project, d), c = m.cells.find(x => x.r === 3 && x.c === 19); return !!c && c.v === '星期' + '日一二三四五六'[new Date(d.date + 'T00:00:00Z').getUTCDay()] }), '日誌填表日期旁顯示星期幾');
   ok(!errors.length, '頁面沒有程式錯誤' + (errors.length ? ':' + errors.slice(0, 3).join(' | ') : ''));
   await browser.close(); srv.close();
   console.log(fail ? '有 ' + fail + ' 項失敗' : '全部通過(' + pass + ' 項)'); process.exit(fail ? 1 : 0);
