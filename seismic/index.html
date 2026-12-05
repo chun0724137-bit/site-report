@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RC vs SC 柱數減量分析｜AI 輔助耐震估算</title>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#f6f5f2; --surface-1:#ffffff; --surface-2:#f0eee9; --line:#dedbd3;
+  --text-primary:#1d1c1a; --text-secondary:#66635c; --text-muted:#8c8980;
+  --accent:#1f5f8b; --accent-ink:#ffffff;
+  --series-1:#257de0; --series-2:#f47230; --neutral:#9b978d;
+  --good:#1e7a34; --warn:#a86a00; --bad:#c23b3b;
+  --good-bg:#e6f3e8; --warn-bg:#fbf0dc; --bad-bg:#fbe5e5;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme: dark;
+    --bg:#151514; --surface-1:#1e1e1c; --surface-2:#262624; --line:#3a3936;
+    --text-primary:#efede8; --text-secondary:#aaa69d; --text-muted:#7f7b73;
+    --accent:#5aa3d6; --accent-ink:#0d1a24;
+    --series-1:#338ced; --series-2:#e76624; --neutral:#77736b;
+    --good:#4cbb63; --warn:#e0a53a; --bad:#ec6a6a;
+    --good-bg:#1d3122; --warn-bg:#382b14; --bad-bg:#3b1e1e;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text-primary);
+  font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;font-size:15px;line-height:1.6}
+header{background:var(--surface-1);border-bottom:1px solid var(--line);padding:20px 28px 0}
+header h1{margin:0;font-size:22px;letter-spacing:.02em}
+header .sub{color:var(--text-secondary);font-size:13.5px;margin-top:2px}
+nav{display:flex;gap:4px;margin-top:16px;overflow-x:auto}
+nav button{background:none;border:none;border-bottom:3px solid transparent;padding:10px 14px;
+  font:inherit;color:var(--text-secondary);cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--text-primary);border-bottom-color:var(--accent);font-weight:600}
+main{max-width:1180px;margin:0 auto;padding:24px 20px 60px}
+section.tab{display:none}
+section.tab.on{display:block}
+.card{background:var(--surface-1);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:18px}
+.card h2{font-size:17px;margin:0 0 4px}
+.card h3{font-size:15px;margin:14px 0 6px}
+.hint{color:var(--text-secondary);font-size:13px;margin:0 0 12px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+label.f{display:flex;flex-direction:column;font-size:13px;color:var(--text-secondary);gap:3px}
+label.f span.u{color:var(--text-muted)}
+input,select,textarea{font:inherit;font-size:14px;color:var(--text-primary);background:var(--surface-1);
+  border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%}
+textarea{font-size:13.5px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+fieldset{border:1px solid var(--line);border-radius:8px;padding:10px 14px 14px;margin:0}
+legend{font-weight:600;font-size:14px;padding:0 6px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:baseline}
+.btn{background:var(--accent);color:var(--accent-ink);border:none;border-radius:6px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer}
+.btn.ghost{background:var(--surface-2);color:var(--text-primary);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--text-secondary);font-weight:600;background:var(--surface-2)}
+td:first-child,th:first-child{text-align:left}
+td input{width:90px;padding:3px 6px;text-align:right}
+.scroll{overflow-x:auto}
+.tile{background:var(--surface-2);border-radius:8px;padding:12px 14px}
+.tile .k{font-size:12.5px;color:var(--text-secondary)}
+.tile .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25}
+.tile .v small{font-size:13px;font-weight:500;color:var(--text-secondary)}
+.tile .d{font-size:12.5px;color:var(--text-secondary)}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;padding:1px 8px;border-radius:99px;font-weight:600}
+.pill.good{background:var(--good-bg);color:var(--good)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto}
+.tip{position:absolute;pointer-events:none;background:var(--surface-1);border:1px solid var(--line);border-radius:6px;
+  padding:6px 9px;font-size:12.5px;box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;white-space:nowrap;z-index:5}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--text-secondary);margin:4px 0 6px;flex-wrap:wrap}
+pre{font-family:var(--mono);font-size:12.5px;background:var(--surface-2);border-radius:6px;padding:12px;white-space:pre-wrap;word-break:break-word;margin:0;max-height:460px;overflow:auto}
+.check{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+.check:last-child{border-bottom:none}
+.check .pill{flex:none;margin-top:2px}
+.check .q{font-weight:600}
+.check .e{color:var(--text-secondary);font-size:13px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.flow .step{border:1px solid var(--line);border-radius:6px;padding:4px 10px;background:var(--surface-2)}
+.flow .step.ai{border-color:var(--accent);color:var(--accent);font-weight:600}
+.flow .arr{color:var(--text-muted)}
+.status{font-size:13px;color:var(--text-secondary)}
+.status.err{color:var(--bad)}
+.report h3{margin-top:16px}
+.report p{margin:6px 0}
+details summary{cursor:pointer;color:var(--text-secondary);font-size:13.5px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{background:var(--surface-1);border:none;padding:6px 12px;font:inherit;font-size:13.5px;color:var(--text-secondary);cursor:pointer}
+.seg button.on{background:var(--accent);color:var(--accent-ink)}
+.flbtns{display:flex;flex-wrap:wrap;gap:4px}
+.flbtns button{min-width:42px;padding:4px 8px;border:1px solid var(--line);background:var(--surface-1);border-radius:6px;font:inherit;font-size:13px;cursor:pointer;color:var(--text-primary)}
+.flbtns button.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:700}
+.ulegend{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--text-secondary)}
+.ulegend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+#planSvg .col{cursor:pointer}
+#planSvg .col:hover{stroke:var(--text-primary);stroke-width:2.5}
+#elevSvg .story{cursor:pointer}
+.bigstat{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+footer{color:var(--text-muted);font-size:12.5px;text-align:center;padding:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>板橋第二國民運動中心｜RC 與 SC 柱數減量分析</h1>
+  <div class="sub">耐震評估與補強導論 第八組 期末報告程式　·　程式 01 基本週期 → 02 等效靜力法 → 03 Mohr 圓 → 最少柱數　·　AI 輔助</div>
+  <nav id="nav">
+    <button data-t="model" class="on">🏢 互動模型</button>
+    <button data-t="opt">📐 柱斷面最佳化</button>
+    <button data-t="input">① 參數輸入</button>
+    <button data-t="result">② 計算結果</button>
+    <button data-t="mohr">③ Mohr 圓</button>
+    <button data-t="verify">④ 驗證</button>
+    <button data-t="report">⑤ AI 報告</button>
+    <button data-t="prompts">⑥ 提示詞</button>
+    <button data-t="settings">⚙ AI 設定</button>
+  </nav>
+</header>
+
+<main>
+<!-- ============ 互動模型 ============ -->
+<section class="tab on" id="t-model">
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <h2>互動式建物模型</h2>
+        <p class="hint" style="margin:0">左邊是立面圖，按「播放地震」看建物晃動，點任一樓層可以切換到右邊的平面圖。在平面圖點柱子就能拿掉或加回，使用率會立即重算。</p>
+      </div>
+      <div class="ulegend" id="uLegend"></div>
+    </div>
+  </div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr));align-items:start">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">立面：地震力與晃動</h2>
+        <button class="btn" id="playBtn">▶ 播放地震</button>
+      </div>
+      <div class="row" style="margin:10px 0 4px">
+        <label class="f" style="flex-direction:row;align-items:center;gap:8px">晃動放大 <input id="ampR" type="range" min="1" max="10" value="5" style="width:120px"></label>
+        <label class="f" style="flex-direction:row;align-items:center;gap:8px">播放速度 <select id="spdR" style="width:auto"><option value="1">實際週期</option><option value="0.5">慢動作 ×0.5</option><option value="0.25">慢動作 ×0.25</option></select></label>
+      </div>
+      <div class="chart"><svg id="elevSvg" viewBox="0 0 560 540" role="img" aria-label="RC 與 SC 立面圖"></svg></div>
+      <p class="hint" style="margin-top:6px">晃動週期為各自的 T1；頂層位移與 Sa·T1²/4π² 成正比，所以週期較長的 SC 晃得比較大、比較慢。紅色箭頭畫在每片樓板（質量）的高度，長度代表 Fi。球場挑高處的柱子畫成一根長柱，左側為局部樓板。</p>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">平面：柱位配置</h2>
+        <div class="seg" id="sysSeg"><button data-s="RC" class="on">RC 著色</button><button data-s="SC">SC 著色</button></div>
+      </div>
+      <div class="row" style="margin:10px 0 6px;justify-content:space-between">
+        <div class="flbtns" id="flBtns"></div>
+      </div>
+      <div class="chart"><svg id="planSvg" viewBox="0 0 560 470" role="img" aria-label="柱位平面圖"></svg></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ghost" id="minRC">RC 最少配置</button>
+        <button class="btn ghost" id="minSC">SC 最少配置</button>
+        <button class="btn ghost" id="allCols">恢復原配置</button>
+        <span class="hint" style="margin:0">挑高相連的樓層（如 4F–5F）屬同一段柱，會一起改；按住 Shift 點擊可套用到全部樓層</span>
+      </div>
+      <div class="grid g3" style="margin-top:12px" id="planStats"></div>
+      <div id="planWarn" style="margin-top:8px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 柱斷面最佳化 ============ -->
+<section class="tab" id="t-opt">
+  <div class="card">
+    <h2>柱子加大，可以少幾根？</h2>
+    <p class="hint" style="margin:0">拉動滑桿改柱斷面，各層需求柱數和全棟柱用量會即時重算。柱子越大，每根能承受的力越大，柱數就能減少；但柱數受「最大柱距」限制，減到某個數量後就不能再少，這時再加大斷面只會多用材料。用量最低的那一點就是「最合適」的斷面。</p>
+    <div class="row" style="margin-top:12px">
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px">最大柱距 <input id="optSpan" type="range" min="8" max="20" step="0.5" value="12" style="width:180px"><b id="optSpanV">12.0 m</b></label>
+      <span class="hint" style="margin:0" id="optLayoutTxt"></span>
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="card" id="optRC">
+      <h2><span class="sw" style="background:var(--series-1)"></span>RC 柱（方柱 b × b）</h2>
+      <div class="row"><label class="f" style="flex-direction:row;align-items:center;gap:8px">柱寬 b <input id="oRCb" type="range" min="40" max="160" step="5" value="80" style="width:220px"><b id="oRCbV">80 cm</b></label></div>
+      <div class="grid g3" style="margin-top:10px" id="oRCtiles"></div>
+      <div class="scroll" style="margin-top:10px"><table id="oRCtbl"></table></div>
+      <h3>1F 需求柱數</h3><div class="chart" id="oRCc1"></div>
+      <h3>全棟柱混凝土量</h3><div class="chart" id="oRCc2"></div>
+      <div id="oRCbest" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:10px"><button class="btn ghost" id="oRCapply">套用目前斷面到模型</button><button class="btn" id="oRCbestBtn">套用最合適斷面</button></div>
+    </div>
+    <div class="card" id="optSC">
+      <h2><span class="sw" style="background:var(--series-2)"></span>SC 柱（箱型 □B × B × t）</h2>
+      <div class="row">
+        <label class="f" style="flex-direction:row;align-items:center;gap:8px">外寬 B <input id="oSCB" type="range" min="300" max="1000" step="25" value="500" style="width:160px"><b id="oSCBV">500 mm</b></label>
+        <label class="f" style="flex-direction:row;align-items:center;gap:8px">板厚 t <input id="oSCt" type="range" min="12" max="50" step="2" value="20" style="width:120px"><b id="oSCtV">20 mm</b></label>
+      </div>
+      <div class="grid g3" style="margin-top:10px" id="oSCtiles"></div>
+      <div class="scroll" style="margin-top:10px"><table id="oSCtbl"></table></div>
+      <h3>1F 需求柱數（板厚固定為目前 t）</h3><div class="chart" id="oSCc1"></div>
+      <h3>全棟柱鋼材量</h3><div class="chart" id="oSCc2"></div>
+      <div id="oSCbest" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:10px"><button class="btn ghost" id="oSCapply">套用目前斷面到模型</button><button class="btn" id="oSCbestBtn">套用最合適斷面</button></div>
+      <label class="f" style="margin-top:10px;max-width:260px">寬厚比上限 (B−2t)/t<span class="u">預設 1.12√(E/Fy)；耐震構架通常更嚴</span><input id="btLim" type="number" step="0.5" value="27.8"></label>
+    </div>
+  </div>
+  <div class="card">
+    <h2>限制與說明</h2>
+    <p class="hint" style="margin:0">柱距加大後梁跨距、梁深和梁重都會增加，本程式只算柱，沒有計入梁的代價；柱子自重和柱斷面對週期的影響也未計入（週期用經驗式）。灰色點表示該斷面不可行：需求柱數超過示意平面的柱位數，或 SC 寬厚比超過上限。</p>
+  </div>
+</section>
+
+<!-- ============ ① 參數輸入 ============ -->
+<section class="tab" id="t-input">
+  <div class="card">
+    <h2>處理流程</h2>
+    <p class="hint">藍框是 AI 負責的步驟，其餘由程式計算。數字一律由程式算，AI 只負責讀資料、查核和寫結論。</p>
+    <div class="flow">
+      <span class="step ai">f₁ AI 抽取參數</span><span class="arr">→</span>
+      <span class="step">f₂ SEDERES 工址參數</span><span class="arr">→</span>
+      <span class="step">g 程式 01／02／03 計算</span><span class="arr">→</span>
+      <span class="step">最少柱數搜尋</span><span class="arr">→</span>
+      <span class="step ai">f₄ AI 逐項驗證 (CoVe)</span><span class="arr">→</span>
+      <span class="step ai">f₅ AI 撰寫結論</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>f₁　AI 從文字抽取建物參數</h2>
+    <p class="hint">貼上動土簡報、建案說明的文字，AI 會用結構化輸出（JSON）整理成樓層資料，並把「原文寫的」和「推估的」分開標示。確認無誤後再套用到下方表格。</p>
+    <textarea id="exText" rows="5">板橋第二國民運動中心位於板橋區光環路一段7號，光復高中旁。地上8層、地下1層，總樓地板面積13,620平方公尺。1樓為大廳及服務空間，2、3樓為游泳池及體適能中心，4樓至5樓為籃球場挑高空間，6樓至8樓為羽球場挑高空間，5樓、7樓、8樓僅有局部樓板。</textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="exBtn">AI 抽取參數</button>
+      <button class="btn ghost" data-copy="extract">複製提示詞（手動貼到 Gemini）</button>
+      <span class="status" id="exStatus"></span><span class="status aiEngine" style="margin-left:auto"></span>
+    </div>
+    <div id="exOut" style="margin-top:12px"></div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h2>f₂　工址與規範參數</h2>
+      <p class="hint">SDS、T0 請到國震中心 SEDERES 查詢，AI 不推估這兩個值。</p>
+      <div class="grid g3">
+        <label class="f">SDS（475 年）<span class="u">g</span><input id="SDS" type="number" step="0.01" value="0.60"></label>
+        <label class="f">轉換週期 T0<span class="u">s（臺北盆地）</span><input id="T0" type="number" step="0.01" value="1.60"></label>
+        <label class="f">用途係數 I<input id="I" type="number" step="0.05" value="1.0"></label>
+        <label class="f">韌性折減 R<input id="R" type="number" step="0.1" value="4.0"></label>
+        <label class="f">分配指數 k<input id="k" type="number" step="0.1" value="1.0"></label>
+        <label class="f">週期指數 x<input id="x" type="number" step="0.01" value="0.75"></label>
+        <label class="f">活載重 L<span class="u">kgf/m²（運動場）</span><input id="LL" type="number" value="500"></label>
+        <label class="f">kgf → kN 換算<select id="kgf"><option value="0.01" selected>÷100（期中簡報採用）</option><option value="0.00980665">×9.80665/1000（精確）</option></select></label>
+        <label class="f">樓層重量配置<select id="massMode"><option value="fix" selected>修正版：樓板放在實際高度，含屋頂、不含 1F 樓板</option><option value="mid">期中原版：第 i 層面積放在第 i 層柱頂</option></select></label>
+        <label class="f">屋頂面積<span class="u">m²（羽球場上方整片屋頂）</span><input id="roofA" type="number" step="0.1" value="1933.3"></label>
+        <label class="f">屋頂載重<span class="u">kgf/m²（假設：金屬屋面＋屋架＋太陽能板）</span><input id="roofQ" type="number" value="150"></label>
+        <label class="f">Fi 分配用的高度<select id="hmode"><option value="cum" selected>相對地面高度 hx（規範）</option><option value="story">各層層高（老師程式 02 原版）</option></select></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>柱的受力假設</h2>
+      <p class="hint">比照老師程式 03：樓層剪力和以上樓層重量由該層柱平均分擔。</p>
+      <div class="grid g3">
+        <label class="f">柱彎矩係數 β<span class="u">M = β·V·h，0.5 = 反曲點在柱中央</span><input id="beta" type="number" step="0.05" value="0.5"></label>
+        <label class="f">軸力放大係數 α<span class="u">1.0 = 平均分擔；外圍柱可調高</span><input id="alpha" type="number" step="0.1" value="1.0"></label>
+        <label class="f">使用率上限<span class="u">需求柱數以此判定</span><input id="ulim" type="number" step="0.05" value="1.0"></label>
+        <label class="f">每層柱數下限<span class="u">平面配置需要（如四角）</span><input id="nfloor" type="number" step="1" value="4"></label>
+        <label class="f">最大柱距<span class="u">m（現況約 8.3 m；柱距越大梁越深，本程式未計梁）</span><input id="maxSpan" type="number" step="0.5" value="12"></label>
+      </div>
+      <h3>柱數沿高度</h3>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px;color:var(--text-primary)"><input id="cont" type="checkbox" checked style="width:auto"> 下層柱數不得少於上層（柱需連續落地，不做轉換層）</label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px;color:var(--text-primary);margin-top:6px"><input id="merge" type="checkbox" checked style="width:auto"> 挑高處柱長合併計算（4F–5F 為 7 m、6F–8F 為 10.5 m 一段柱）</label>
+    </div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h2><span class="sw" style="background:var(--series-1)"></span>RC 系統</h2>
+      <div class="grid g3">
+        <label class="f">柱寬 b<span class="u">cm</span><input id="rc_b" type="number" value="80"></label>
+        <label class="f">柱深 h<span class="u">cm</span><input id="rc_h" type="number" value="80"></label>
+        <label class="f">f'c<span class="u">kgf/cm²</span><input id="rc_fc" type="number" value="350"></label>
+        <label class="f">樓板靜載重 D<span class="u">kgf/m²（RC 板）</span><input id="rc_D" type="number" value="330"></label>
+        <label class="f">Ct<span class="u">RC 抗彎構架</span><input id="rc_Ct" type="number" step="0.005" value="0.075"></label>
+        <label class="f">容許剪應力係數<span class="u">τa = c·√f'c（kgf/cm²）</span><input id="rc_tc" type="number" step="0.01" value="0.53"></label>
+        <label class="f">容許壓應力係數<span class="u">σa = c·f'c</span><input id="rc_sc" type="number" step="0.01" value="0.45"></label>
+      </div>
+    </div>
+    <div class="card">
+      <h2><span class="sw" style="background:var(--series-2)"></span>SC 系統（箱型柱）</h2>
+      <div class="grid g3">
+        <label class="f">外寬 B<span class="u">mm</span><input id="sc_B" type="number" value="500"></label>
+        <label class="f">板厚 t<span class="u">mm</span><input id="sc_t" type="number" value="20"></label>
+        <label class="f">Fy<span class="u">MPa（SN490）</span><input id="sc_Fy" type="number" value="325"></label>
+        <label class="f">樓板靜載重 D<span class="u">kgf/m²（鋼承板）</span><input id="sc_D" type="number" value="150"></label>
+        <label class="f">Ct<span class="u">鋼構架</span><input id="sc_Ct" type="number" step="0.005" value="0.085"></label>
+        <label class="f">容許剪應力係數<span class="u">τa = c·Fy（腹板）</span><input id="sc_tc" type="number" step="0.01" value="0.40"></label>
+        <label class="f">容許壓應力係數<span class="u">σa = c·Fy</span><input id="sc_sc" type="number" step="0.01" value="0.60"></label>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>樓層資料</h2>
+    <p class="hint">預設值取自期中報告：樓地板面積已按實際 13,620 m² 折減（× 0.927），1F 32 根柱、2F–8F 26 根柱。5F、7F、8F 依剖面為挑高空間上方的局部樓板（約 17%），面積為本組依剖面比例推估，非官方資料。</p>
+    <div class="scroll"><table id="floorTbl"><thead><tr><th>樓層</th><th>用途</th><th>樓板面積 (m²)</th><th>層高 (m)</th><th>現有柱數</th><th>挑高（僅局部樓板）</th></tr></thead><tbody></tbody></table></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn ghost" id="addFl">＋ 增加頂層</button>
+      <button class="btn ghost" id="delFl">－ 刪除頂層</button>
+      <button class="btn ghost" id="resetFl">恢復期中報告預設值</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ② 計算結果 ============ -->
+<section class="tab" id="t-result">
+  <div class="card">
+    <h2>結論摘要</h2>
+    <div class="grid g4" id="tiles"></div>
+  </div>
+  <div class="card">
+    <h2>柱數與使用率</h2>
+    <p class="hint">柱越少，每根柱分到的剪力、軸力和彎矩越大。使用率第一次超過上限之前的柱數，就是這一層的最少柱數。</p>
+    <div class="row"><label class="f" style="flex-direction:row;align-items:center;gap:8px">檢視樓層 <select id="curveFl" style="width:auto"></select></label></div>
+    <div class="legend"><span><span class="sw" style="background:var(--series-1)"></span>RC</span><span><span class="sw" style="background:var(--series-2)"></span>SC</span><span>虛線：使用率上限</span></div>
+    <div class="chart" id="curveChart"></div>
+  </div>
+  <div class="card">
+    <h2>各樓層需求柱數</h2>
+    <div class="legend"><span><span class="sw" style="background:var(--neutral)"></span>現有柱數</span><span><span class="sw" style="background:var(--series-1)"></span>RC 需求</span><span><span class="sw" style="background:var(--series-2)"></span>SC 需求</span></div>
+    <div class="chart" id="reqChart"></div>
+  </div>
+  <div class="card">
+    <h2>逐層計算表</h2>
+    <div class="row" style="margin-bottom:8px"><label class="f" style="flex-direction:row;align-items:center;gap:8px">系統 <select id="tblSys" style="width:auto"><option value="RC">RC</option><option value="SC">SC</option></select></label><span class="hint" style="margin:0">應力以「現有柱數」計算；需求柱數已套用連續性條件。</span></div>
+    <div class="scroll"><table id="resTbl"></table></div>
+  </div>
+</section>
+
+<!-- ============ ③ Mohr 圓 ============ -->
+<section class="tab" id="t-mohr">
+  <div class="card">
+    <h2>程式 03：柱的應力狀態與 Mohr 圓</h2>
+    <p class="hint">σx = N/A + M/S（最大受壓纖維），σy = 0，τ = V/A（RC 用全斷面，SC 用腹板面積）。壓應力取正，和老師程式相同。</p>
+    <div class="row">
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px">樓層 <select id="mFl" style="width:auto"></select></label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px">柱數 <input id="mN" type="range" min="4" max="40" value="32" style="width:200px"><b id="mNv">32</b></label>
+      <button class="btn ghost" id="mReset">回到現有柱數</button>
+    </div>
+    <h3>Mohr–Coulomb 檢核（老師程式 03）</h3>
+    <p class="hint">包絡線 τ = ±(c + σ·tanφ)，圓超出包絡線即判定破壞。適用於 RC（混凝土），鋼材不使用此準則。圖的兩軸為等比例，所以 Mohr 圓是正圓；老師程式的圖沒有設定等比例，才會畫成橢圓。</p>
+    <div class="row">
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px;color:var(--text-primary)"><input id="mcShow" type="checkbox" checked style="width:auto"> 在 RC 圖上疊加包絡線</label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px">黏聚力 c <input id="mcC" type="number" step="0.5" value="5" style="width:80px"> MPa</label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px">摩擦角 φ <input id="mcPhi" type="number" step="1" value="35" style="width:70px"> °</label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px;color:var(--text-primary)"><input id="mcInc" type="checkbox" style="width:auto"> 需求柱數也納入 Mohr–Coulomb 判定</label>
+    </div>
+  </div>
+  <div class="grid g2" id="mohrWrap"></div>
+</section>
+
+<!-- ============ ④ 驗證 ============ -->
+<section class="tab" id="t-verify">
+  <div class="card">
+    <h2>程式檢核（固定規則）</h2>
+    <p class="hint">由程式直接判斷，不經過 AI。對應講義「自我檢查不能取代外部證據」：先有可重現的檢核，再讓 AI 補充。</p>
+    <div id="localChecks"></div>
+  </div>
+  <div class="card">
+    <h2>f₄　AI 逐項驗證（Chain of Verification）</h2>
+    <p class="hint">把輸入參數、計算結果和上方檢核一起交給 AI。AI 先列出驗證問題，再逐題依資料獨立回答，最後給出判定。</p>
+    <div class="row">
+      <button class="btn" id="vBtn">執行 AI 驗證</button>
+      <button class="btn ghost" data-copy="verify">複製提示詞</button>
+      <span class="status" id="vStatus"></span><span class="status aiEngine" style="margin-left:auto"></span>
+    </div>
+    <div id="vOut" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<!-- ============ ⑤ 報告 ============ -->
+<section class="tab" id="t-report">
+  <div class="card">
+    <h2>f₅　AI 撰寫結論</h2>
+    <p class="hint">同一份計算結果，可以切換不同寫法（講義第 9 頁：TL;DR、ELI5、Executive Summary）。</p>
+    <div class="row">
+      <select id="rMode" style="width:auto">
+        <option value="exec">Executive Summary（給老師、決策者）</option>
+        <option value="eli5">ELI5（給沒學過結構的人）</option>
+        <option value="talk">上台講稿（約 60 秒）</option>
+      </select>
+      <button class="btn" id="rBtn">產生結論</button>
+      <button class="btn ghost" data-copy="report">複製提示詞</button>
+      <span class="status" id="rStatus"></span><span class="status aiEngine" style="margin-left:auto"></span>
+    </div>
+    <div id="rOut" class="report" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<!-- ============ ⑥ 提示詞 ============ -->
+<section class="tab" id="t-prompts">
+  <div class="card">
+    <h2>本程式使用的提示詞</h2>
+    <p class="hint">每個提示詞都依課程的 RCTMLO 六大構成撰寫，並指定 JSON Schema 讓程式可以直接讀取結果（Structured Output）。下方顯示的是用目前資料組合出來、實際送給 AI 的內容。</p>
+    <div class="row"><select id="pSel" style="width:auto"><option value="extract">f₁ 參數抽取（Few-Shot + Structured Output）</option><option value="verify">f₄ 逐項驗證（CoVe + Evidence-Based）</option><option value="report">f₅ 結論撰寫（Executive Summary／ELI5）</option></select></div>
+    <h3>RCTMLO 結構</h3>
+    <div class="scroll"><table id="pTbl"></table></div>
+    <h3>實際送出的提示詞</h3>
+    <pre id="pFull"></pre>
+    <h3>回傳格式（JSON Schema）</h3>
+    <pre id="pSchema"></pre>
+  </div>
+</section>
+
+<!-- ============ 設定 ============ -->
+<section class="tab" id="t-settings">
+  <div class="card">
+    <h2>AI 設定</h2>
+    <p class="hint"><b>在 claude.ai 網址開啟時，AI 功能直接使用 Claude，不需要任何金鑰</b>（第一次使用會詢問是否允許）。以下 Gemini 設定只在把 HTML 檔下載到電腦、直接用瀏覽器開啟時才需要。</p>
+    <h3>Gemini API（單機開啟時使用）</h3>
+    <p class="hint">到 Google AI Studio（aistudio.google.com）免費申請 API 金鑰。金鑰只存在這台電腦的瀏覽器裡，不會上傳到其他地方；但不要把含金鑰的檔案放到公開網站。沒有金鑰時，計算和程式檢核都能正常使用，AI 功能可以用「複製提示詞」手動貼到 Gemini 網頁版。</p>
+    <div class="grid g2">
+      <label class="f">API 金鑰<input id="apiKey" type="password" placeholder="AIza..."></label>
+      <label class="f">模型名稱<span class="u">如果呼叫失敗，換成 AI Studio 上列出的模型</span><input id="model" value="gemini-2.5-flash"></label>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="saveKey">儲存</button><button class="btn ghost" id="testKey">測試連線</button><span class="status" id="keyStatus"></span></div>
+  </div>
+</section>
+</main>
+<footer>第八組：楊宜霖、羅婉君、戴嘉瑋、林珮如、簡韶音　·　教學簡化模型，結果不可直接作為設計依據</footer>
+
+<div class="tip" id="tip"></div>
+
+<script>
+//CALC-START
+// area = 該層樓板面積；void = 本層與下層挑高相連（本層只有局部樓板，球場周邊柱連續穿過）
+const DEFAULT_FLOORS = [
+  {name:"1F", area:2181.1, h:3.5, n:32, void:false, label:"泳池・大廳"},
+  {name:"2F", area:1933.3, h:3.5, n:26, void:false, label:"韻律・飛輪教室"},
+  {name:"3F", area:1933.3, h:3.5, n:26, void:false, label:"桌球・自由車・健身"},
+  {name:"4F", area:1933.3, h:3.5, n:26, void:false, label:"籃球場"},
+  {name:"5F", area:335.3,  h:3.5, n:26, void:true,  label:""},
+  {name:"6F", area:1933.3, h:3.5, n:26, void:false, label:"羽球場"},
+  {name:"7F", area:335.3,  h:3.5, n:26, void:true,  label:""},
+  {name:"8F", area:335.3,  h:3.5, n:26, void:true,  label:""},
+];
+const DEFAULT_ROOF = {area:1933.3, q:150};
+const AVG_SPAN = 8.31;   // 現況平均柱距 (8.58 與 8.04 m 平均)
+// 柱距限制下，每層至少需要的柱數（以現況柱位數按柱距比例換算）
+function layoutMinimum(inp){
+  return inp.floors.map((f,i)=>Math.ceil(inp.layoutN[i]*AVG_SPAN/inp.maxSpan - 1e-9));
+}
+// 給定斷面，求各層需求柱數與柱用量（優化器與分析共用）
+function requiredFor(inp, R, key, sec){
+  const s=R.sys[key], fl=inp.floors, N=fl.length;
+  const req0 = fl.map((f,i)=>minColumns(s.Vs[i], s.Ng[i], R.hEff[i], sec, inp.beta, inp.alpha, inp.ulim));
+  const strength = fl.map((f,i)=>Math.max(...req0.filter((_,k)=>R.gid[k]===R.gid[i])));
+  const req = strength.map((v,i)=>Math.max(v, inp.nfloor||1, R.layoutMin[i]));
+  if (inp.cont) for (let i=N-2;i>=0;i--) req[i] = Math.max(req[i], req[i+1]);
+  const len = fl.reduce((t,f,i)=>t+req[i]*f.h,0);
+  const qty = key==="RC" ? len*sec.volPerM : len*sec.tonPerM;
+  const feasible = req.every((v,i)=>isFinite(v) && v<=inp.layoutN[i]);
+  const byLayout = req.map((v,i)=>v===R.layoutMin[i] && strength[i]<R.layoutMin[i]);
+  return {strength, req, len, qty, feasible, byLayout};
+}
+
+// 臺北盆地設計反應譜（SaD），T0 為轉換週期
+function spectrumSa(T, SDS, T0){
+  if (T <= 0.2*T0) return SDS*(0.4 + 3*T/T0);
+  if (T <= T0) return SDS;
+  if (T <= 2.5*T0) return SDS*T0/T;
+  return 0.4*SDS;
+}
+function spectrumRegion(T, T0){
+  if (T <= 0.2*T0) return "上升段";
+  if (T <= T0) return "平台段";
+  if (T <= 2.5*T0) return "下降段";
+  return "長週期段";
+}
+
+function sectionRC(p){
+  const b=p.b/100, h=p.h/100;             // m
+  const fc = p.fc*0.0980665;               // MPa
+  return { A:b*h, S:b*h*h/6, Av:b*h,
+    tauA: p.tc*Math.sqrt(p.fc)*0.0980665,  // 0.53√f'c (kgf/cm²) → MPa
+    sigA: p.sc*fc, fcMPa:fc,
+    volPerM: b*h, desc:`${p.b}×${p.h} cm`, mc: p.mc || null};
+}
+// Mohr–Coulomb（老師程式 03）：包絡線 τ = c + σ·tanφ，壓為正
+// 圓心到包絡線的距離 d = C·sinφ + c·cosφ；R > d 即破壞，使用率 = R/d
+function mcRatio(C, R, c, phiDeg){
+  const ph = phiDeg*Math.PI/180;
+  return R / (C*Math.sin(ph) + c*Math.cos(ph));
+}
+// 與老師程式相同的取樣檢核：圓上 σ ≥ 0 的點是否都在包絡線內
+function mcFailSampled(C, R, c, phiDeg, n=720){
+  const t = Math.tan(phiDeg*Math.PI/180);
+  for(let k=0;k<n;k++){ const a=2*Math.PI*k/n, sg=C+R*Math.cos(a), ta=Math.abs(R*Math.sin(a)); if(sg>=0 && ta > c+sg*t) return true; }
+  return false;
+}
+function sectionSC(p){
+  const B=p.B/1000, t=p.t/1000, Bi=B-2*t;
+  const A = B*B - Bi*Bi;
+  const I = (B**4 - Bi**4)/12;
+  return { A, S:I/(B/2), Av:2*Bi*t,
+    tauA:p.tc*p.Fy, sigA:p.sc*p.Fy,
+    tonPerM: A*7.85, desc:`□${p.B}×${p.B}×${p.t}`};
+}
+
+// 單柱應力（程式 03 的作法）
+function columnState(V_story, N_story, h, n, sec, beta, alpha){
+  const Vc = V_story/n, Nc = alpha*N_story/n, Mc = beta*Vc*h;  // kN, kN, kN·m
+  const sx = (Nc/sec.A + Mc/sec.S)/1000;    // MPa（壓為正）
+  const tau = (Vc/sec.Av)/1000;             // MPa
+  const C = sx/2, Rr = Math.sqrt(C*C + tau*tau);
+  const s1 = C + Rr, s2 = C - Rr;
+  const uT = tau/sec.tauA, uS = s1/sec.sigA;
+  const uMC = sec.mc ? mcRatio(C, Rr, sec.mc.c, sec.mc.phi) : 0;
+  const u = Math.max(uT, uS, uMC);
+  const gov = u===uMC && uMC>0 ? "Mohr–Coulomb" : (uS>=uT ? "壓應力" : "剪應力");
+  return {n, Vc, Nc, Mc, sx, tau, C, R:Rr, s1, s2, uT, uS, uMC, u, gov};
+}
+
+function minColumns(V_story, N_story, h, sec, beta, alpha, ulim){
+  for (let n=1; n<=400; n++){
+    if (columnState(V_story, N_story, h, n, sec, beta, alpha).u <= ulim) return n;
+  }
+  return Infinity;
+}
+
+// 柱段：挑高樓層與下層合併為同一段柱
+function columnGroups(fl, merge){
+  const gid=[]; let g=-1;
+  fl.forEach((f,i)=>{ if(i===0 || !merge || !f.void) g++; gid.push(g); });
+  return gid;
+}
+function analyze(inp){
+  const fl = inp.floors, N = fl.length;
+  const H = fl.reduce((s,f)=>s+f.h,0);
+  const hx = []; let acc=0; fl.forEach(f=>{acc+=f.h; hx.push(acc);});
+  const gid = columnGroups(fl, inp.merge);
+  const hEff = fl.map((f,i)=>fl.reduce((s,ff,k)=>s+(gid[k]===gid[i]?ff.h:0),0));
+  const fix = inp.massMode==="fix";
+  // 質量所在位置：修正版 = 第 j 層柱頂的樓板（最上層為屋頂）；期中原版 = 第 j 層樓板面積放在第 j 層柱頂
+  const levelName = fl.map((f,j)=> fix ? (j<N-1 ? fl[j+1].name : "RF") : f.name);
+  const layoutMin = layoutMinimum(inp);
+  const out = {H, hx, gid, hEff, levelName, layoutMin, sys:{}};
+  for (const key of ["RC","SC"]){
+    const p = inp[key];
+    const sec = key==="RC" ? sectionRC(p) : sectionSC(p);
+    const q = inp.LL + p.D;
+    const W = fix
+      ? fl.map((f,j)=> j<N-1 ? fl[j+1].area*q*inp.kgf : inp.roofA*inp.roofQ*inp.kgf)
+      : fl.map(f => f.area*q*inp.kgf);
+    const Wt = W.reduce((a,b)=>a+b,0);
+    const T1 = p.Ct * H**inp.x;
+    const Sa = spectrumSa(T1, inp.SDS, inp.T0);
+    const Cs = Sa*inp.I/inp.R;
+    const V = Cs*Wt;
+    const hd = inp.hmode==="cum" ? hx : fl.map(f=>f.h);
+    const wh = W.map((w,i)=>w*hd[i]**inp.k);
+    const sumwh = wh.reduce((a,b)=>a+b,0);
+    const F = wh.map(v=>V*v/sumwh);
+    const Vs = F.map((_,i)=>F.slice(i).reduce((a,b)=>a+b,0));
+    const Ng = W.map((_,i)=>W.slice(i).reduce((a,b)=>a+b,0));
+    const now = fl.map((f,i)=>columnState(Vs[i], Ng[i], hEff[i], f.n, sec, inp.beta, inp.alpha));
+    const req0 = fl.map((f,i)=>minColumns(Vs[i], Ng[i], hEff[i], sec, inp.beta, inp.alpha, inp.ulim));
+    const reqRaw = fl.map((f,i)=>Math.max(...req0.filter((_,k)=>gid[k]===gid[i])));
+    const req = reqRaw.map((v,i)=>Math.max(v, inp.nfloor||1, layoutMin[i]));
+    if (inp.cont) for (let i=N-2;i>=0;i--) req[i] = Math.max(req[i], req[i+1]);
+    const lenNow = fl.reduce((s,f)=>s+f.n*f.h,0);
+    const lenReq = fl.reduce((s,f,i)=>s+req[i]*f.h,0);
+    const qty = len => key==="RC" ? {val:len*sec.volPerM, unit:"m³ 混凝土"} : {val:len*sec.tonPerM, unit:"t 鋼材"};
+    out.sys[key] = {sec, W, Wt, T1, Sa, Cs, V, F, Vs, Ng, now, reqRaw, req,
+      cut: fl.map((f,i)=>f.n-req[i]),
+      lenNow, lenReq, qtyNow:qty(lenNow), qtyReq:qty(lenReq),
+      region: spectrumRegion(T1, inp.T0)};
+  }
+  return out;
+}
+//CALC-END
+
+// ================= UI =================
+const $ = id => document.getElementById(id);
+const fmt = (v,d=0) => (v===Infinity||isNaN(v)) ? "—" : Number(v).toLocaleString("zh-TW",{minimumFractionDigits:d,maximumFractionDigits:d});
+const store = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+};
+let floors = JSON.parse(JSON.stringify(DEFAULT_FLOORS));
+let R = null, INP = null;
+
+// tabs
+$("nav").addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on", x===b));
+  document.querySelectorAll("section.tab").forEach(s=>s.classList.toggle("on", s.id==="t-"+b.dataset.t));
+  if (b.dataset.t==="prompts") renderPrompt();
+  window.scrollTo({top:0});
+});
+
+function renderFloorTable(){
+  const tb = $("floorTbl").querySelector("tbody");
+  tb.innerHTML = "";
+  floors.slice().reverse().forEach(f=>{
+    const i = floors.indexOf(f);
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${f.name}</td>
+      <td><input type="text" value="${esc(f.label||"")}" data-i="${i}" data-k="label" style="width:150px;text-align:left"></td>
+      <td><input type="number" step="0.1" value="${f.area}" data-i="${i}" data-k="area"></td>
+      <td><input type="number" step="0.1" value="${f.h}" data-i="${i}" data-k="h"></td>
+      <td><input type="number" step="1" value="${f.n}" data-i="${i}" data-k="n"></td>
+      <td style="text-align:center">${i===0?"—":`<input type="checkbox" ${f.void?"checked":""} data-i="${i}" data-k="void" style="width:auto">`}</td>`;
+    tb.appendChild(tr);
+  });
+}
+$("floorTbl").addEventListener("input", e=>{
+  const t=e.target, k=t.dataset.k; if(!k) return;
+  const i=+t.dataset.i;
+  if (k==="void") floors[i].void = t.checked;
+  else if (k==="label") floors[i].label = t.value;
+  else floors[i][k] = parseFloat(t.value)||0;
+  if (k==="n") groupMembers(i).forEach(m=>{ floors[m].n = floors[i].n; });
+  if (k==="n" || k==="void") renderFloorTable();
+  recompute();
+});
+// 同一段柱（挑高相連）的樓層
+function groupMembers(i){
+  const gid = columnGroups(floors, $("merge").checked);
+  return floors.map((_,k)=>k).filter(k=>gid[k]===gid[i]);
+}
+function normalizeGroups(){
+  const gid = columnGroups(floors, $("merge").checked);
+  floors.forEach((f,k)=>{ const st = gid.indexOf(gid[k]); if(st!==k) f.n = floors[st].n; });
+}
+$("addFl").onclick = ()=>{ const top=floors[floors.length-1]; floors.push({name:(floors.length+1)+"F", area:top.area, h:top.h, n:top.n, void:false, label:""}); renderFloorTable(); recompute(); };
+$("delFl").onclick = ()=>{ if(floors.length>1){ floors.pop(); renderFloorTable(); recompute(); } };
+$("resetFl").onclick = ()=>{ floors = JSON.parse(JSON.stringify(DEFAULT_FLOORS)); renderFloorTable(); recompute(); };
+
+function num(id){ return parseFloat($(id).value); }
+function readInputs(){
+  return {
+    floors: floors.map(f=>({...f})),
+    SDS:num("SDS"), T0:num("T0"), I:num("I"), R:num("R"), k:num("k"), x:num("x"),
+    LL:num("LL"), kgf:num("kgf"), hmode:$("hmode").value,
+    beta:num("beta"), alpha:num("alpha"), ulim:num("ulim"), nfloor:num("nfloor")||1, cont:$("cont").checked,
+    maxSpan:num("maxSpan")||12, layoutN: floors.map((f,i)=>i===0?32:26), Es:200000, btLim:num("btLim")||27.8,
+    merge:$("merge").checked, massMode:$("massMode").value, roofA:num("roofA"), roofQ:num("roofQ"),
+    RC:{b:num("rc_b"), h:num("rc_h"), fc:num("rc_fc"), D:num("rc_D"), Ct:num("rc_Ct"), tc:num("rc_tc"), sc:num("rc_sc"),
+        mc: $("mcInc").checked ? {c:num("mcC"), phi:num("mcPhi")} : null},
+    mcShow:$("mcShow").checked, mcC:num("mcC"), mcPhi:num("mcPhi"), mcInc:$("mcInc").checked,
+    SC:{B:num("sc_B"), t:num("sc_t"), Fy:num("sc_Fy"), D:num("sc_D"), Ct:num("sc_Ct"), tc:num("sc_tc"), sc:num("sc_sc")},
+  };
+}
+document.querySelectorAll("#t-input input:not([data-k]), #t-input select").forEach(el=>el.addEventListener("input", recompute));
+
+function recompute(){
+  normalizeGroups();
+  INP = readInputs();
+  R = analyze(INP);
+  renderTiles(); renderCurveSelect(); renderCurve(); renderReq(); renderResTable();
+  renderMohrSelect(); renderMohr(); renderLocalChecks();
+  syncActive(); renderModel(); renderOpt();
+}
+
+// ---------- tiles ----------
+function renderTiles(){
+  const rc=R.sys.RC, sc=R.sys.SC;
+  const cutRC = INP.floors.reduce((s,f,i)=>s+Math.max(0,rc.cut[i]),0);
+  const cutSC = INP.floors.reduce((s,f,i)=>s+Math.max(0,sc.cut[i]),0);
+  const lack = s => s.cut.some(c=>c<0);
+  const t = (k,v,d)=>`<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
+  $("tiles").innerHTML =
+    t("基本週期 T1", `${fmt(rc.T1,3)} <small>/</small> ${fmt(sc.T1,3)} <small>s</small>`, `RC／SC，皆在${rc.region===sc.region?rc.region:rc.region+"／"+sc.region}，Sa = ${fmt(rc.Sa,2)}／${fmt(sc.Sa,2)} g`) +
+    t("底部剪力 V", `${fmt(rc.V)} <small>/</small> ${fmt(sc.V)} <small>kN</small>`, `SC 比 RC 少 ${fmt((1-sc.V/rc.V)*100,1)}%（W = ${fmt(rc.Wt)}／${fmt(sc.Wt)} kN）`) +
+    t("1F 需求柱數", `${fmt(rc.req[0])} <small>/</small> ${fmt(sc.req[0])} <small>根</small>`, `現有 ${INP.floors[0].n} 根；RC 可減 ${fmt(rc.cut[0])}、SC 可減 ${fmt(sc.cut[0])}`) +
+    t("全棟可減柱段", `${fmt(cutRC)} <small>/</small> ${fmt(cutSC)} <small>根·層</small>`, (lack(rc)||lack(sc)) ? `<span class="pill bad">有樓層柱數不足</span>` : `RC／SC，各層可減根數加總`) +
+    t("RC 柱混凝土量", `${fmt(rc.qtyReq.val,1)} <small>m³</small>`, `現有 ${fmt(rc.qtyNow.val,1)} m³，可省 ${fmt(rc.qtyNow.val-rc.qtyReq.val,1)} m³`) +
+    t("SC 柱鋼材量", `${fmt(sc.qtyReq.val,1)} <small>t</small>`, `現有 ${fmt(sc.qtyNow.val,1)} t，可省 ${fmt(sc.qtyNow.val-sc.qtyReq.val,1)} t`) +
+    t("1F 控制因素", `${rc.now[0].gov} <small>/</small> ${sc.now[0].gov}`, `現有柱數下使用率 ${fmt(rc.now[0].u,2)}／${fmt(sc.now[0].u,2)}`) +
+    t("柱斷面", `<small>${rc.sec.desc}　｜　${sc.sec.desc}</small>`, `RC 剪力面積 ${fmt(rc.sec.Av*1e6)} mm²；SC 腹板 ${fmt(sc.sec.Av*1e6)} mm²`);
+}
+
+// ---------- SVG helpers ----------
+function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+function niceMax(v){ if(v<=0) return 1; const p=10**Math.floor(Math.log10(v)); const m=v/p; return (m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*p; }
+const tip = $("tip");
+function showTip(host, html, x, y){
+  tip.innerHTML = html; tip.style.display="block";
+  const r = host.getBoundingClientRect();
+  let left = r.left + window.scrollX + x + 14, top = r.top + window.scrollY + y - 10;
+  if (left + tip.offsetWidth > window.scrollX + document.documentElement.clientWidth - 8) left -= tip.offsetWidth + 28;
+  tip.style.left = left+"px"; tip.style.top = top+"px";
+}
+function hideTip(){ tip.style.display="none"; }
+
+// ---------- 柱數–使用率 曲線 ----------
+function renderCurveSelect(){
+  const s=$("curveFl"), keep=s.value;
+  s.innerHTML = INP.floors.map((f,i)=>`<option value="${i}">${f.name}</option>`).join("");
+  s.value = keep && +keep<INP.floors.length ? keep : "0";
+}
+$("curveFl").onchange = renderCurve;
+function renderCurve(){
+  const i = +$("curveFl").value, f = INP.floors[i];
+  const W=760, Hh=320, m={l:52,r:20,t:14,b:42};
+  const nMax = Math.max(f.n+8, R.sys.RC.reqRaw[i]+6, R.sys.SC.reqRaw[i]+6, 12);
+  const nMin = Math.max(2, Math.min(R.sys.RC.reqRaw[i], R.sys.SC.reqRaw[i]) - 8);
+  const data = {};
+  for (const k of ["RC","SC"]){
+    const s=R.sys[k]; data[k]=[];
+    for(let n=nMin;n<=nMax;n++) data[k].push([n, columnState(s.Vs[i], s.Ng[i], R.hEff[i], n, s.sec, INP.beta, INP.alpha).u]);
+  }
+  const yMax = Math.min(niceMax(Math.max(INP.ulim*1.6, ...data.RC.map(d=>d[1]).filter(v=>v<5), ...data.SC.map(d=>d[1]).filter(v=>v<5))), 5);
+  const X = n => m.l + (n-nMin)/(nMax-nMin)*(W-m.l-m.r);
+  const Y = u => m.t + (1-Math.min(u,yMax)/yMax)*(Hh-m.t-m.b);
+  let g = "";
+  const ticks = 5;
+  for(let t=0;t<=ticks;t++){ const v=yMax*t/ticks; g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${m.l-8}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--text-secondary)">${fmt(v,2)}</text>`; }
+  const step = Math.max(1, Math.round((nMax-nMin)/12));
+  for(let n=nMin;n<=nMax;n+=step) g+=`<text x="${X(n)}" y="${Hh-m.b+18}" text-anchor="middle" font-size="12" fill="var(--text-secondary)">${n}</text>`;
+  g+=`<text x="${(W+m.l)/2}" y="${Hh-6}" text-anchor="middle" font-size="12.5" fill="var(--text-secondary)">${f.name} 柱數 n（根）</text>`;
+  g+=`<text x="14" y="${(Hh)/2}" text-anchor="middle" font-size="12.5" fill="var(--text-secondary)" transform="rotate(-90 14 ${Hh/2})">使用率</text>`;
+  g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(INP.ulim)}" y2="${Y(INP.ulim)}" stroke="var(--text-secondary)" stroke-dasharray="5 4" stroke-width="1.5"/>`;
+  g+=`<line x1="${X(f.n)}" x2="${X(f.n)}" y1="${m.t}" y2="${Hh-m.b}" stroke="var(--neutral)" stroke-width="1.5"/><text x="${X(f.n)+5}" y="${m.t+12}" font-size="12" fill="var(--text-secondary)">現有 ${f.n} 根</text>`;
+  const col = {RC:"var(--series-1)", SC:"var(--series-2)"};
+  for (const k of ["RC","SC"]){
+    const pts = data[k].map(([n,u])=>`${X(n)},${Y(u)}`).join(" ");
+    g+=`<polyline points="${pts}" fill="none" stroke="${col[k]}" stroke-width="2" stroke-linejoin="round"/>`;
+    const nr = R.sys[k].reqRaw[i];
+    if (nr>=nMin && nr<=nMax){
+      const u = data[k].find(d=>d[0]===nr)[1];
+      g+=`<circle cx="${X(nr)}" cy="${Y(u)}" r="5" fill="${col[k]}" stroke="var(--surface-1)" stroke-width="2"/>`;
+      const ly = k==="RC" ? Y(u)-10 : Y(u)+20;
+      g+=`<text x="${X(nr)}" y="${ly}" text-anchor="middle" font-size="12" fill="var(--text-primary)">${k} 最少 ${nr}</text>`;
+    }
+  }
+  g+=`<line id="cx" x1="0" x2="0" y1="${m.t}" y2="${Hh-m.b}" stroke="var(--text-muted)" stroke-width="1" visibility="hidden"/>`;
+  g+=`<rect x="${m.l}" y="${m.t}" width="${W-m.l-m.r}" height="${Hh-m.t-m.b}" fill="transparent" id="cHit"/>`;
+  const host=$("curveChart");
+  host.innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${f.name} 柱數與使用率曲線">${g}</svg>`;
+  const svg = host.querySelector("svg"), hit=host.querySelector("#cHit"), cx=host.querySelector("#cx");
+  hit.addEventListener("mousemove", ev=>{
+    const pt = svg.createSVGPoint(); pt.x=ev.clientX; pt.y=ev.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const n = Math.round(nMin + (p.x-m.l)/(W-m.l-m.r)*(nMax-nMin));
+    if(n<nMin||n>nMax) return;
+    cx.setAttribute("x1",X(n)); cx.setAttribute("x2",X(n)); cx.setAttribute("visibility","visible");
+    const a = data.RC.find(d=>d[0]===n)[1], b = data.SC.find(d=>d[0]===n)[1];
+    const rect = svg.getBoundingClientRect(), sc = rect.width/W;
+    showTip(host, `<b>${f.name}，${n} 根柱</b><br><span class="sw" style="background:var(--series-1)"></span>RC 使用率 ${fmt(a,2)} ${a<=INP.ulim?"✓":"✗"}<br><span class="sw" style="background:var(--series-2)"></span>SC 使用率 ${fmt(b,2)} ${b<=INP.ulim?"✓":"✗"}`, X(n)*sc, p.y*sc);
+  });
+  hit.addEventListener("mouseleave", ()=>{ hideTip(); cx.setAttribute("visibility","hidden"); });
+}
+
+// ---------- 各樓層需求柱數 ----------
+function renderReq(){
+  const fl=INP.floors, N=fl.length;
+  const W=760, rowH=30, m={l:48,r:24,t:8,b:30}, Hh=m.t+m.b+rowH*N;
+  const vmax = niceMax(Math.max(...fl.map(f=>f.n), ...R.sys.RC.req.filter(isFinite), ...R.sys.SC.req.filter(isFinite)));
+  const X = v => m.l + v/vmax*(W-m.l-m.r);
+  let g="";
+  for(let t=0;t<=5;t++){ const v=vmax*t/5; g+=`<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${Hh-m.b}" stroke="var(--line)"/><text x="${X(v)}" y="${Hh-m.b+16}" text-anchor="middle" font-size="12" fill="var(--text-secondary)">${fmt(v)}</text>`; }
+  const bh = 7, series=[["現有","var(--neutral)",i=>fl[i].n],["RC","var(--series-1)",i=>R.sys.RC.req[i]],["SC","var(--series-2)",i=>R.sys.SC.req[i]]];
+  fl.forEach((f,ri)=>{
+    const i = N-1-ri; const y0 = m.t + ri*rowH + 4;
+    g+=`<text x="${m.l-8}" y="${y0+bh*1.5+5}" text-anchor="end" font-size="12.5" fill="var(--text-primary)">${fl[i].name}</text>`;
+    series.forEach(([nm,c,fn],si)=>{
+      const v=fn(i), w=Math.max(0,X(Math.min(v,vmax))-m.l), y=y0+si*(bh+2);
+      g+=`<rect x="${m.l}" y="${y}" width="${w}" height="${bh}" rx="2" fill="${c}" data-tip="${fl[i].name}｜${nm}：${fmt(v)} 根"/>`;
+    });
+  });
+  const host=$("reqChart");
+  host.innerHTML=`<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="各樓層現有與需求柱數">${g}</svg>`;
+  const svg=host.querySelector("svg");
+  svg.querySelectorAll("rect[data-tip]").forEach(r=>{
+    r.addEventListener("mousemove",ev=>{ const b=host.getBoundingClientRect(); showTip(host, r.dataset.tip, ev.clientX-b.left, ev.clientY-b.top); });
+    r.addEventListener("mouseleave",hideTip);
+  });
+}
+
+// ---------- 逐層表 ----------
+$("tblSys").onchange = renderResTable;
+function renderResTable(){
+  const k=$("tblSys").value, s=R.sys[k], fl=INP.floors;
+  let h=`<thead><tr><th>樓層（柱）</th><th>柱長 (m)</th><th>柱頂質量</th><th>Wi (kN)</th><th>Fi (kN)</th><th>Vi (kN)</th><th>以上重量 (kN)</th><th>現有柱數</th><th>單柱 V (kN)</th><th>單柱 N (kN)</th><th>單柱 M (kN·m)</th><th>σx (MPa)</th><th>τ (MPa)</th><th>σ₁ (MPa)</th><th>使用率</th><th>需求柱數</th><th>可減</th></tr></thead><tbody>`;
+  for(let i=fl.length-1;i>=0;i--){
+    const c=s.now[i], cut=s.cut[i];
+    const pill = c.u<=INP.ulim ? `<span class="pill good">${fmt(c.u,2)}</span>` : `<span class="pill bad">${fmt(c.u,2)}</span>`;
+    h+=`<tr><td>${fl[i].name}</td><td>${fmt(R.hEff[i],1)}</td><td>${R.levelName[i]}${R.levelName[i]==="RF"?" 屋頂":" 樓板"}</td><td>${fmt(s.W[i])}</td><td>${fmt(s.F[i],1)}</td><td>${fmt(s.Vs[i],1)}</td><td>${fmt(s.Ng[i])}</td><td>${fl[i].n}</td><td>${fmt(c.Vc,1)}</td><td>${fmt(c.Nc,1)}</td><td>${fmt(c.Mc,1)}</td><td>${fmt(c.sx,2)}</td><td>${fmt(c.tau,3)}</td><td>${fmt(c.s1,2)}</td><td>${pill}</td><td>${fmt(s.req[i])}</td><td>${cut>=0?fmt(cut):`<span class="pill bad">缺 ${-cut}</span>`}</td></tr>`;
+  }
+  h+=`<tr><td><b>合計</b></td><td></td><td></td><td><b>${fmt(s.Wt)}</b></td><td></td><td><b>V = ${fmt(s.V,1)}</b></td><td colspan="11" style="text-align:left;color:var(--text-secondary)">T1 = ${fmt(s.T1,3)} s，Sa = ${fmt(s.Sa,3)} g，Cs = ${fmt(s.Cs,3)}；容許 τa = ${fmt(s.sec.tauA,2)} MPa、σa = ${fmt(s.sec.sigA,1)} MPa</td></tr></tbody>`;
+  $("resTbl").innerHTML=h;
+}
+
+// ---------- Mohr ----------
+function renderMohrSelect(){
+  const s=$("mFl"), keep=s.value;
+  s.innerHTML = INP.floors.map((f,i)=>`<option value="${i}">${f.name}</option>`).join("");
+  s.value = keep && +keep<INP.floors.length ? keep : "0";
+  if(!$("mN").dataset.touched){ $("mN").value = INP.floors[+s.value].n; }
+  $("mNv").textContent = $("mN").value;
+}
+$("mFl").onchange = ()=>{ $("mN").value = INP.floors[+$("mFl").value].n; delete $("mN").dataset.touched; $("mNv").textContent=$("mN").value; renderMohr(); };
+$("mN").oninput = ()=>{ $("mN").dataset.touched="1"; $("mNv").textContent=$("mN").value; renderMohr(); };
+["mcShow","mcC","mcPhi","mcInc"].forEach(id=>$(id).addEventListener("input", recompute));
+$("mReset").onclick = ()=>{ delete $("mN").dataset.touched; $("mN").value = INP.floors[+$("mFl").value].n; $("mNv").textContent=$("mN").value; renderMohr(); };
+function renderMohr(){
+  const i=+$("mFl").value, n=+$("mN").value, f=INP.floors[i];
+  let html="";
+  for(const k of ["RC","SC"]){
+    const s=R.sys[k], c=columnState(s.Vs[i], s.Ng[i], R.hEff[i], n, s.sec, INP.beta, INP.alpha);
+    const col = k==="RC"?"var(--series-1)":"var(--series-2)";
+    const W=420, Hh=300, m=34;
+    const span = Math.max(c.s1, s.sec.sigA)*1.12;
+    const lo = Math.min(c.s2, 0) - span*0.06;
+    const sc = Math.min((W-2*m)/(span-lo), (Hh/2-20)/Math.max(c.R,1e-6));
+    const X = v => m + (v-lo)*sc, Y = t => Hh/2 - t*sc;
+    let g=`<line x1="${m}" x2="${W-m+8}" y1="${Hh/2}" y2="${Hh/2}" stroke="var(--text-muted)"/><line x1="${X(0)}" x2="${X(0)}" y1="16" y2="${Hh-16}" stroke="var(--text-muted)"/>`;
+    g+=`<text x="${W-m+8}" y="${Hh/2+34}" text-anchor="end" font-size="12" fill="var(--text-secondary)">σ (MPa)</text><text x="${X(0)+6}" y="26" font-size="12" fill="var(--text-secondary)">τ</text>`;
+    g+=`<line x1="${X(s.sec.sigA)}" x2="${X(s.sec.sigA)}" y1="30" y2="${Hh-30}" stroke="var(--bad)" stroke-dasharray="5 4" stroke-width="1.5"/><text x="${X(s.sec.sigA)-4}" y="${Hh-14}" text-anchor="end" font-size="11.5" fill="var(--bad)">σa = ${fmt(s.sec.sigA,1)}</text>`;
+    const r = Math.max(c.R*sc, 0.5);
+    g+=`<circle cx="${X(c.C)}" cy="${Hh/2}" r="${r}" fill="none" stroke="${col}" stroke-width="2"/>`;
+    g+=`<line x1="${X(c.sx)}" y1="${Y(c.tau)}" x2="${X(0)}" y2="${Y(-c.tau)}" stroke="${col}" stroke-width="1" stroke-dasharray="3 3"/>`;
+    g+=`<circle cx="${X(c.sx)}" cy="${Y(c.tau)}" r="4.5" fill="${col}" stroke="var(--surface-1)" stroke-width="2"/><circle cx="${X(0)}" cy="${Y(-c.tau)}" r="4.5" fill="${col}" stroke="var(--surface-1)" stroke-width="2"/>`;
+    g+=`<circle cx="${X(c.s1)}" cy="${Hh/2}" r="3.5" fill="var(--text-primary)"/><text x="${X(c.s1)}" y="${Hh/2+18}" text-anchor="middle" font-size="12" fill="var(--text-primary)">σ₁ ${fmt(c.s1,1)}</text>`;
+    let mcRow = "";
+    if (k==="RC"){
+      const cc=INP.mcC, ph=INP.mcPhi, ratio=mcRatio(c.C,c.R,cc,ph), fail=mcFailSampled(c.C,c.R,cc,ph);
+      if (INP.mcShow){
+        const sMax = (W-m-X(0))/sc + 0, tn=Math.tan(ph*Math.PI/180);
+        const clip = `mcclip${i}`;
+        g = `<defs><clipPath id="${clip}"><rect x="${m}" y="14" width="${W-2*m+8}" height="${Hh-28}"/></clipPath></defs>` + g;
+        g += `<g clip-path="url(#${clip})"><line x1="${X(0)}" y1="${Y(cc)}" x2="${X(sMax)}" y2="${Y(cc+sMax*tn)}" stroke="var(--warn)" stroke-width="2"/><line x1="${X(0)}" y1="${Y(-cc)}" x2="${X(sMax)}" y2="${Y(-cc-sMax*tn)}" stroke="var(--warn)" stroke-width="2"/></g>`;
+        g += `<text x="${X(0)+6}" y="${Math.min(Hh-18,Y(-cc)+16)}" font-size="11" fill="var(--warn)">包絡線 c = ${fmt(cc,1)}、φ = ${fmt(ph,0)}°</text>`;
+        g += `<text x="${W-m}" y="${28}" text-anchor="end" font-size="12" font-weight="700" fill="${fail?"var(--bad)":"var(--good)"}">Mohr–Coulomb：${fail?"FAIL":"PASS"}</text>`;
+      }
+      mcRow = `<tr><td>Mohr–Coulomb（c ${fmt(cc,1)}、φ ${fmt(ph,0)}°）</td><td><span class="pill ${fail?"bad":"good"}">${fail?"FAIL":"PASS"}</span>　R／d = ${fmt(c.R,2)}／${fmt(c.C*Math.sin(ph*Math.PI/180)+cc*Math.cos(ph*Math.PI/180),2)} = ${fmt(ratio,2)}${INP.mcInc?"（已納入使用率）":""}</td></tr>
+        <tr><td>代入老師程式 03 的輸入</td><td style="white-space:normal;text-align:left;font-family:var(--mono);font-size:12px">V_story_kN = ${fmt(c.Vc*n,1)}、n_columns = ${n}、b = h = ${fmt(INP.RC.b/100,2)}、N_story_kN = ${fmt(c.Nc*n,0)}、M_story_kNm = ${fmt(c.Mc*n,0)}、c_MPa = ${fmt(cc,1)}、phi_deg = ${fmt(ph,0)}</td></tr>`;
+    } else {
+      mcRow = `<tr><td>Mohr–Coulomb</td><td style="white-space:normal;color:var(--text-secondary)">鋼材為延性材料，一般以 von Mises 或容許應力檢核，不使用 Mohr–Coulomb</td></tr>`;
+    }
+    const ok = c.u<=INP.ulim;
+    html+=`<div class="card"><h2><span class="sw" style="background:${col}"></span>${k}　${f.name}，${n} 根柱，柱長 ${fmt(R.hEff[i],1)} m　<span class="pill ${ok?"good":"bad"}">使用率 ${fmt(c.u,2)}</span></h2>
+      <div class="chart"><svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${k} Mohr 圓">${g}</svg></div>
+      <table><tbody>
+      <tr><td>單柱 V／N／M</td><td>${fmt(c.Vc,1)} kN／${fmt(c.Nc,0)} kN／${fmt(c.Mc,0)} kN·m</td></tr>
+      <tr><td>σx = N/A + M/S</td><td>${fmt(c.Nc/s.sec.A/1000,2)} + ${fmt(c.Mc/s.sec.S/1000,2)} = <b>${fmt(c.sx,2)}</b> MPa</td></tr>
+      <tr><td>τ = V/A<sub>v</sub></td><td><b>${fmt(c.tau,3)}</b> MPa（容許 ${fmt(s.sec.tauA,2)}，使用率 ${fmt(c.uT,2)}）</td></tr>
+      <tr><td>圓心 C／半徑 R</td><td>${fmt(c.C,2)}／${fmt(c.R,2)} MPa</td></tr>
+      <tr><td>主應力 σ₁／σ₂</td><td><b>${fmt(c.s1,2)}</b>／${fmt(c.s2,3)} MPa（σ₁ 使用率 ${fmt(c.uS,2)}）</td></tr>
+      ${mcRow}
+      </tbody></table></div>`;
+  }
+  $("mohrWrap").innerHTML=html;
+}
+
+// ---------- 程式檢核 ----------
+function localChecks(){
+  const out=[], rc=R.sys.RC, sc=R.sys.SC, inp=INP;
+  const add=(st,q,e)=>out.push({status:st,question:q,evidence:e});
+  for(const [k,s] of [["RC",rc],["SC",sc]]){
+    add(s.region==="平台段"?"通過":"注意", `${k} 的 T1 落在反應譜哪一段？`, `T1 = ${fmt(s.T1,3)} s，0.2T0 = ${fmt(0.2*inp.T0,2)} s、T0 = ${fmt(inp.T0,2)} s → ${s.region}，Sa = ${fmt(s.Sa,3)} g`);
+  }
+  const sumF = rc.F.reduce((a,b)=>a+b,0);
+  add(Math.abs(sumF-rc.V)<1e-6*rc.V?"通過":"錯誤","各層 Fi 加總是否等於底部剪力 V？",`RC：ΣFi = ${fmt(sumF,1)} kN，V = ${fmt(rc.V,1)} kN`);
+  add(Math.abs(rc.Vs[0]-rc.V)<1e-6*rc.V?"通過":"錯誤","1F 樓層剪力是否等於底部剪力？",`RC：V1 = ${fmt(rc.Vs[0],1)} kN`);
+  add(sc.Wt<rc.Wt?"通過":"注意","SC 總重是否小於 RC？",`靜載重 RC ${inp.RC.D}、SC ${inp.SC.D} kgf/m² → W = ${fmt(rc.Wt)}／${fmt(sc.Wt)} kN`);
+  add(inp.hmode==="cum"?"通過":"注意","Fi 是否依相對地面高度分配？", inp.hmode==="cum" ? "採用 hx（1F 為 3.5 m、頂層為 H），上層分到的地震力較大，符合規範的豎向分配。" : "目前使用各層層高（老師程式 02 原版）。因每層都是 3.5 m，Fi 會與 Wi 成正比，上層地震力被低估；1F 的 V 不受影響。");
+  add(inp.massMode==="fix"?"通過":"注意","樓層重量是否放在正確高度？", inp.massMode==="fix"
+    ? `1F 樓板位於地面（基面），不計入；最上層質量為屋頂 ${fmt(inp.roofA,0)} m² × ${inp.roofQ} kgf/m²（屋頂載重為假設值，請以實際資料確認）。`
+    : "期中原版把第 i 層樓板面積放在第 i 層柱頂：1F 樓板（在地面上）被算進地震重量，屋頂整片的重量沒有算到。");
+  const voids = inp.floors.filter(f=>f.void).map(f=>f.name);
+  if (voids.length) add(inp.merge?"通過":"錯誤","挑高處的柱長是否正確？", inp.merge
+    ? `${voids.join("、")} 只有局部樓板，球場周邊柱與下層合為一段：` + [...new Set(R.gid)].map(g=>{const ks=inp.floors.map((_,k)=>k).filter(k=>R.gid[k]===g); return ks.length>1?`${inp.floors[ks[0]].name}–${inp.floors[ks[ks.length-1]].name} 柱長 ${fmt(R.hEff[ks[0]],1)} m`:null;}).filter(Boolean).join("、") + "。此段所有柱都以長柱計算，略為保守。"
+    : `${voids.join("、")} 為挑高，但目前以 3.5 m 柱長計算，柱彎矩被低估，需求柱數偏少。`);
+  add(inp.kgf===0.01?"注意":"通過","kgf 換算 kN 的方式？", inp.kgf===0.01 ? "以 ÷100 換算，比 9.81 N 大約 2%，偏保守，期中報告採用此法。" : "以 9.80665 N/kgf 換算。");
+  for(const [k,s] of [["RC",rc],["SC",sc]]){
+    const bad = inp.floors.map((f,i)=>s.cut[i]<0?f.name:null).filter(Boolean);
+    add(bad.length?"錯誤":"通過", `${k} 現有柱數是否足夠？`, bad.length ? `${bad.join("、")} 柱數不足需求` : `各層使用率最大 ${fmt(Math.max(...s.now.map(c=>c.u)),2)}，皆 ≤ ${inp.ulim}`);
+  }
+  add(inp.alpha<=1?"注意":"通過","軸力是否考慮外圍柱分擔較多？", inp.alpha<=1 ? `α = ${inp.alpha}，軸力平均分給每根柱（程式 03 簡化）。期中報告的控制柱軸力（RC 5,617 kN）約為平均值的 ${fmt(5617/(rc.Ng[1]/inp.floors[1].n),1)} 倍，需求柱數可能偏少。` : `α = ${inp.alpha}`);
+  { const c0 = rc.now[0], fail = mcFailSampled(c0.C, c0.R, inp.mcC, inp.mcPhi);
+    add(fail?(inp.mcInc?"錯誤":"注意"):"通過", "RC 1F 柱是否通過 Mohr–Coulomb（老師程式 03）？", `c = ${inp.mcC} MPa、φ = ${inp.mcPhi}°：R／d = ${fmt(mcRatio(c0.C,c0.R,inp.mcC,inp.mcPhi),2)} → ${fail?"FAIL":"PASS"}；${inp.mcInc?"已納入需求柱數判定":"目前未納入需求柱數判定"}。c、φ 為教學用值。`); }
+  add("注意","RC 抗剪是否計入箍筋？","未計箍筋，只用混凝土 0.53√f'c，抗剪偏保守；壓應力未計主筋，也偏保守。");
+  return out;
+}
+function checkHTML(list){
+  const cls = s => s==="通過"?"good":s==="錯誤"?"bad":"warn";
+  return list.map(c=>`<div class="check"><span class="pill ${cls(c.status)}">${c.status}</span><div><div class="q">${esc(c.question)}</div><div class="e">${esc(c.answer?c.answer+"　":"")}${esc(c.evidence||"")}</div></div></div>`).join("");
+}
+function esc(s){ return String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+function renderLocalChecks(){ $("localChecks").innerHTML = checkHTML(localChecks()); }
+
+// ================= AI =================
+function summaryJSON(){
+  const pick = s => ({
+    W_total_kN:+s.Wt.toFixed(0), T1_s:+s.T1.toFixed(3), Sa_g:+s.Sa.toFixed(3), Cs:+s.Cs.toFixed(3), V_base_kN:+s.V.toFixed(1),
+    spectrum_region:s.region, allow_tau_MPa:+s.sec.tauA.toFixed(2), allow_sigma_MPa:+s.sec.sigA.toFixed(1), section:s.sec.desc,
+    floors: INP.floors.map((f,i)=>({floor:f.name, W_kN:+s.W[i].toFixed(0), F_kN:+s.F[i].toFixed(1), V_story_kN:+s.Vs[i].toFixed(1),
+      n_now:f.n, usage_now:+s.now[i].u.toFixed(2), governs:s.now[i].gov, n_required:s.req[i], can_remove:s.cut[i]})),
+    column_qty_now:+s.qtyNow.val.toFixed(1), column_qty_required:+s.qtyReq.val.toFixed(1), qty_unit:s.qtyNow.unit
+  });
+  return {
+    site:{name:"板橋第二國民運動中心", zone:"臺北盆地 臺北一區", SDS:INP.SDS, T0:INP.T0},
+    assumptions:{I:INP.I, R:INP.R, k:INP.k, live_load:INP.LL, kgf_to_kN:INP.kgf, height_mode:INP.hmode==="cum"?"hx 相對地面高度":"各層層高",
+      column_moment_beta:INP.beta, mohr_coulomb:{c_MPa:INP.mcC, phi_deg:INP.mcPhi, included_in_usage:INP.mcInc}, mass_mode:INP.massMode==="fix"?"樓板放在實際高度，含屋頂、不含1F樓板":"期中原版", roof_area_m2:INP.roofA, roof_load_kgf_m2:INP.roofQ,
+      double_height_merged:INP.merge, column_length_m:INP.floors.map((f,i)=>({floor:f.name, length:R.hEff[i], partial_slab:!!f.void})), min_columns_per_floor:INP.nfloor, max_column_span_m:INP.maxSpan, layout_min_columns:R.layoutMin, axial_alpha:INP.alpha, usage_limit:INP.ulim, continuity:INP.cont,
+      RC_dead_load:INP.RC.D, SC_dead_load:INP.SC.D, RC_fc_kgf_cm2:INP.RC.fc, SC_Fy_MPa:INP.SC.Fy},
+    RC:pick(R.sys.RC), SC:pick(R.sys.SC)
+  };
+}
+
+const PROMPTS = {
+  extract:{
+    R:"你是一位結構工程助理，負責從建案文件中整理耐震分析所需的建物資料。",
+    C:"使用者是營建科系學生，正在用等效靜力法估算一棟運動中心的地震力。程式需要各樓層的樓地板面積、層高與用途。",
+    T:"從使用者提供的文字中，抽取樓層數、各樓層樓地板面積、層高、用途與活載重類別。",
+    M:"Few-Shot：參考範例的輸入輸出格式。Evidence-Based：每個數值標示來源是「原文」或「推估」，推估時寫出依據。面積若只有總量，依用途比例推估各層並說明。",
+    L:"不得編造原文沒有的事實；層高未提供時預設 3.5 m 並標為推估；地下樓層不列入 floors；活載重依建築技術規則第 17 條；只輸出 JSON。",
+    O:"符合 JSON Schema 的物件：floors 由 1F 往上排列，notes 列出每一個推估，missing 列出缺少的資料。",
+    example:`範例輸入：「某體育館地上 3 層，總樓地板面積 3,000 m²，1F 大廳、2F 桌球室、3F 局部夾層約 300 m²。」
+範例輸出：{"use":"體育館","live_load_kgf_m2":500,"floors":[{"name":"1F","area_m2":1350,"height_m":3.5},{"name":"2F","area_m2":1350,"height_m":3.5},{"name":"3F","area_m2":300,"height_m":3.5}],"notes":[{"field":"3F 面積","value":"300","source":"原文","reason":"原文寫約 300 m²"},{"field":"1F、2F 面積","value":"1350","source":"推估","reason":"(3000-300)/2 平均分配"},{"field":"層高","value":"3.5","source":"推估","reason":"原文未提供，採預設值"}],"missing":["各層實際層高"]}`,
+    schema:{type:"OBJECT",properties:{
+      use:{type:"STRING"}, live_load_kgf_m2:{type:"NUMBER"},
+      floors:{type:"ARRAY",items:{type:"OBJECT",properties:{name:{type:"STRING"},area_m2:{type:"NUMBER"},height_m:{type:"NUMBER"}},required:["name","area_m2","height_m"]}},
+      notes:{type:"ARRAY",items:{type:"OBJECT",properties:{field:{type:"STRING"},value:{type:"STRING"},source:{type:"STRING",enum:["原文","推估"]},reason:{type:"STRING"}},required:["field","value","source","reason"]}},
+      missing:{type:"ARRAY",items:{type:"STRING"}}
+    },required:["use","live_load_kgf_m2","floors","notes","missing"]},
+    data:()=>`待抽取文字：\n${$("exText").value}`
+  },
+  verify:{
+    R:"你是一位結構技師，負責審查學生的耐震估算結果。",
+    C:"學生以簡化等效靜力法（Cs = Sa·I/R）與 Mohr 圓，比較同一棟建物採 RC 與 SC 時，每層最少需要幾根柱。計算由程式完成，程式檢核結果也一併提供。",
+    T:"驗證輸入參數與計算結果是否合理、前後一致，找出錯誤與需要注意的假設。",
+    M:"Chain of Verification：1. 先列出 6～10 個具體驗證問題（單位、週期與反應譜段落、重量比例、剪力分配、應力與使用率、柱數趨勢、假設合理性）。2. 每題只根據提供的資料獨立回答，引用具體數字。3. 給出判定。Evidence-Based：區分事實、推論與假設。",
+    L:"不得自行假設資料中沒有的數字；需要重算時寫出算式；不重複程式檢核已確認的項目，除非你不同意；使用繁體中文；只輸出 JSON。",
+    O:"符合 JSON Schema 的物件：checks 為每個驗證問題的回答與判定（通過／注意／錯誤），overall 為一段總評。",
+    schema:{type:"OBJECT",properties:{
+      checks:{type:"ARRAY",items:{type:"OBJECT",properties:{question:{type:"STRING"},answer:{type:"STRING"},status:{type:"STRING",enum:["通過","注意","錯誤"]},evidence:{type:"STRING"}},required:["question","answer","status","evidence"]}},
+      overall:{type:"STRING"}
+    },required:["checks","overall"]},
+    data:()=>`計算資料（JSON）：\n${JSON.stringify(summaryJSON(),null,1)}\n\n程式檢核結果：\n${localChecks().map(c=>`- [${c.status}] ${c.question} ${c.evidence}`).join("\n")}`
+  },
+  report:{
+    R:"你是耐震評估課程的助教，協助學生撰寫期末報告的結論。",
+    C:"題目是板橋第二國民運動中心（地上 8 層，球場為挑高無柱空間）在 RC 與 SC 兩種結構系統下，柱子可以減少多少。計算由程式完成。",
+    T:"根據計算資料寫出結論，回答：RC 與 SC 各層最少需要幾根柱、可以減少多少、柱用量差多少、原因是什麼。",
+    M:"先講結論再講原因（BLUF）；比較 RC 與 SC 的差異來源（重量 → 地震力 → 單柱應力 → 控制因素）；最後列出模型限制。",
+    L:"所有數字必須取自提供的資料，不得自行計算新數字；不誇大結論，標明這是教學簡化模型；繁體中文；只輸出 JSON。",
+    O:"符合 JSON Schema 的物件：title、summary（2～3 句）、findings（3～5 點）、reasons（2～4 點）、limitations（2～4 點）、next_steps（1～3 點）。",
+    modes:{exec:"寫法：Executive Summary，給老師與決策者，精簡、重點、帶數字。", eli5:"寫法：ELI5，用生活化比喻讓沒學過結構的人聽懂，但數字和結論必須正確。", talk:"寫法：上台口頭講稿，約 60 秒，口語化，summary 欄位寫完整講稿。"},
+    schema:{type:"OBJECT",properties:{
+      title:{type:"STRING"}, summary:{type:"STRING"},
+      findings:{type:"ARRAY",items:{type:"STRING"}}, reasons:{type:"ARRAY",items:{type:"STRING"}},
+      limitations:{type:"ARRAY",items:{type:"STRING"}}, next_steps:{type:"ARRAY",items:{type:"STRING"}}
+    },required:["title","summary","findings","reasons","limitations","next_steps"]},
+    data:()=>`計算資料（JSON）：\n${JSON.stringify(summaryJSON(),null,1)}`
+  }
+};
+const RLABEL = {R:"角色 Role",C:"背景 Context",T:"任務 Task",M:"方法 Method",L:"限制 Limitations",O:"輸出 Output"};
+function buildPrompt(key){
+  const p=PROMPTS[key];
+  let s = `【角色】${p.R}\n【背景】${p.C}\n【任務】${p.T}\n【方法】${p.M}\n【限制】${p.L}\n【輸出】${p.O}\n`;
+  if (key==="report") s += `【${$("rMode").selectedOptions[0].text.split("（")[0]}】${p.modes[$("rMode").value]}\n`;
+  if (p.example) s += `\n${p.example}\n`;
+  s += `\n${p.data()}`;
+  return s;
+}
+function renderPrompt(){
+  const key=$("pSel").value, p=PROMPTS[key];
+  $("pTbl").innerHTML = `<thead><tr><th>代號</th><th style="text-align:left">內容</th></tr></thead><tbody>` +
+    Object.keys(RLABEL).map(k=>`<tr><td>${RLABEL[k]}</td><td style="text-align:left;white-space:normal">${esc(p[k])}</td></tr>`).join("") + `</tbody>`;
+  $("pFull").textContent = buildPrompt(key);
+  $("pSchema").textContent = JSON.stringify(p.schema,null,2);
+}
+$("pSel").onchange = renderPrompt;
+
+document.querySelectorAll("[data-copy]").forEach(b=>b.addEventListener("click", async ()=>{
+  const key=b.dataset.copy;
+  const text = buildPrompt(key) + `\n\n請依下列 JSON Schema 輸出：\n${JSON.stringify(PROMPTS[key].schema)}`;
+  try{ await navigator.clipboard.writeText(text); const o=b.textContent; b.textContent="已複製 ✓"; setTimeout(()=>b.textContent=o,1500); }
+  catch(e){ alert("無法自動複製，請到「⑥ 提示詞」頁手動複製。"); }
+}));
+
+// 在 claude.ai 上開啟時，用 Claude（sample 能力）回答，不需要金鑰；單機開啟時改用 Gemini API
+let SAMPLE = null;
+(async()=>{ try{ if(window.claude && window.claude.use){ SAMPLE = await window.claude.use("sample"); if(SAMPLE) aiEngineNote(); } }catch(e){ SAMPLE=null; } })();
+function aiEngineNote(){
+  document.querySelectorAll(".aiEngine").forEach(el=>el.textContent = SAMPLE ? "AI 引擎：Claude（在 claude.ai 上直接使用，不需金鑰）" : "AI 引擎：Gemini（需在「⚙ AI 設定」輸入金鑰）");
+}
+async function callAI(key){
+  if (SAMPLE){
+    const prompt = buildPrompt(key) + `\n\n只輸出一個符合下列 JSON Schema 的 JSON 物件，不要加任何其他文字或程式碼框：\n${JSON.stringify(PROMPTS[key].schema)}`;
+    try{
+      let v;
+      if (typeof SAMPLE.json === "function") v = await SAMPLE.json(prompt, {modelTier: key==="report"?"default":"quick"});
+      else { const r = await SAMPLE(prompt); v = JSON.parse(r.text.replace(/^```(json)?|```$/g,"").trim()); }
+      if (typeof v === "string") v = JSON.parse(v);
+      return v;
+    }catch(e){
+      if (e && e.code==="not_granted") throw new Error("未允許此頁面使用 Claude，請重新整理後在提示中允許。");
+      if (e && e.code==="rate_limited") throw new Error("使用次數暫時達到上限，請稍後再試。");
+      throw new Error((e && e.message) || "AI 呼叫失敗");
+    }
+  }
+  return callGemini(key);
+}
+async function callGemini(key){
+  const apiKey = store.get("gemKey") || $("apiKey").value.trim();
+  const model = (store.get("gemModel") || $("model").value || "gemini-2.5-flash").trim();
+  if(!apiKey) throw new Error("尚未設定 API 金鑰，請到「⚙ AI 設定」頁輸入；或改用「複製提示詞」手動貼到 Gemini。");
+  const body = {
+    contents:[{role:"user", parts:[{text: buildPrompt(key)}]}],
+    generationConfig:{ responseMimeType:"application/json", responseSchema: PROMPTS[key].schema, temperature: key==="report"?0.6:0.2 }
+  };
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+    {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  const j = await res.json();
+  if(!res.ok) throw new Error((j.error && j.error.message) || ("HTTP "+res.status));
+  const text = j.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("") || "";
+  try { return JSON.parse(text); } catch(e){ throw new Error("AI 回傳的不是有效 JSON：" + text.slice(0,200)); }
+}
+async function runAI(btn, statusEl, key, onOK){
+  btn.disabled=true; statusEl.className="status"; statusEl.textContent="AI 處理中…";
+  try{ const r = await callAI(key); statusEl.textContent="完成"; onOK(r); }
+  catch(e){ statusEl.className="status err"; statusEl.textContent=e.message; }
+  finally{ btn.disabled=false; }
+}
+
+let lastExtract=null;
+$("exBtn").onclick = ()=> runAI($("exBtn"), $("exStatus"), "extract", r=>{
+  lastExtract = r;
+  const rows = (r.floors||[]).map(f=>`<tr><td>${esc(f.name)}</td><td>${fmt(f.area_m2,1)}</td><td>${fmt(f.height_m,1)}</td></tr>`).join("");
+  const notes = (r.notes||[]).map(n=>`<div class="check"><span class="pill ${n.source==="原文"?"good":"warn"}">${esc(n.source)}</span><div><div class="q">${esc(n.field)}：${esc(n.value)}</div><div class="e">${esc(n.reason)}</div></div></div>`).join("");
+  $("exOut").innerHTML = `<div class="grid g2"><div><h3>AI 整理的樓層（用途：${esc(r.use)}，活載重 ${fmt(r.live_load_kgf_m2)} kgf/m²）</h3><table><thead><tr><th>樓層</th><th>面積 (m²)</th><th>層高 (m)</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="row" style="margin-top:10px"><button class="btn" id="applyEx">套用到樓層資料</button><span class="hint" style="margin:0">柱數沿用目前設定</span></div></div>
+    <div><h3>來源標示</h3>${notes}${(r.missing||[]).length?`<h3>缺少的資料</h3><p class="hint">${r.missing.map(esc).join("、")}</p>`:""}</div></div>`;
+  $("applyEx").onclick = ()=>{
+    const old = floors;
+    floors = r.floors.map((f,i)=>({name:f.name, area:f.area_m2, h:f.height_m||3.5, n:(old[i]||old[old.length-1]).n, void:i>0 && !!(old[i]&&old[i].void), label:(old[i]&&old[i].label)||""}));
+    if (r.live_load_kgf_m2) $("LL").value = r.live_load_kgf_m2;
+    renderFloorTable(); recompute(); $("applyEx").textContent="已套用 ✓";
+  };
+});
+$("vBtn").onclick = ()=> runAI($("vBtn"), $("vStatus"), "verify", r=>{
+  $("vOut").innerHTML = checkHTML(r.checks||[]) + `<h3>總評</h3><p>${esc(r.overall||"")}</p>`;
+});
+$("rBtn").onclick = ()=> runAI($("rBtn"), $("rStatus"), "report", r=>{
+  const ul = a => `<ul>${(a||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+  $("rOut").innerHTML = `<h2>${esc(r.title)}</h2><p>${esc(r.summary).replace(/\n/g,"<br>")}</p><h3>主要發現</h3>${ul(r.findings)}<h3>原因</h3>${ul(r.reasons)}<h3>模型限制</h3>${ul(r.limitations)}<h3>後續建議</h3>${ul(r.next_steps)}`;
+});
+
+// settings
+$("apiKey").value = store.get("gemKey") || "";
+$("model").value = store.get("gemModel") || "gemini-2.5-flash";
+$("saveKey").onclick = ()=>{ store.set("gemKey",$("apiKey").value.trim()); store.set("gemModel",$("model").value.trim()); $("keyStatus").className="status"; $("keyStatus").textContent="已儲存在這個瀏覽器"; };
+$("testKey").onclick = async ()=>{
+  store.set("gemKey",$("apiKey").value.trim()); store.set("gemModel",$("model").value.trim());
+  $("keyStatus").className="status"; $("keyStatus").textContent="測試中…";
+  try{
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent($("model").value.trim())}:generateContent?key=${encodeURIComponent($("apiKey").value.trim())}`,
+      {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:"請只回覆：連線成功"}]}]})});
+    const j=await res.json(); if(!res.ok) throw new Error(j.error?.message||res.status);
+    $("keyStatus").textContent = "✓ " + (j.candidates?.[0]?.content?.parts?.[0]?.text||"").trim();
+  }catch(e){ $("keyStatus").className="status err"; $("keyStatus").textContent="失敗："+e.message; }
+};
+
+
+// ================= 互動模型 =================
+// 示意柱位（依期中簡報）：球場 42.9 × 40.2 m 無柱；外圍 5 跨 × 8.58 m、5 跨 × 8.04 m；南側 9 m 服務帶；1F 再多一排
+const PX = [0,8.58,17.16,25.74,34.32,42.9], PY = [0,8.04,16.08,24.12,32.16,40.2];
+const COLS = [];
+PX.forEach((x,i)=>{ COLS.push({id:`N${i}`,x,y:40.2,g:"perim",corner:i===0||i===5,mid:i}); COLS.push({id:`S${i}`,x,y:0,g:"perim",corner:i===0||i===5,mid:i}); });
+[1,2,3,4].forEach(j=>{ COLS.push({id:`W${j}`,x:0,y:PY[j],g:"perim",corner:false,mid:j}); COLS.push({id:`E${j}`,x:42.9,y:PY[j],g:"perim",corner:false,mid:j}); });
+PX.forEach((x,i)=>COLS.push({id:`V${i}`,x,y:-9,g:"svc",corner:i===0||i===5,mid:i}));
+PX.forEach((x,i)=>COLS.push({id:`G${i}`,x,y:-18,g:"1f",corner:i===0||i===5,mid:i}));
+// 保留優先順序：越前面越重要（最後才拿掉）
+function keepRank(c){
+  const grp = {perim:0, svc:1, "1f":2}[c.g];
+  const centr = c.corner ? 0 : (c.mid===1||c.mid===4) ? 1 : 2;   // 角柱 → 靠角 → 跨中
+  return (c.corner?0:10) + grp*3 + centr + (c.id[0]==="N"||c.id[0]==="E"?0.5:0);
+}
+const KEEP = COLS.slice().sort((a,b)=>keepRank(a)-keepRank(b));
+const pool = i => KEEP.filter(c => c.g!=="1f" || i===0);
+let active = [];       // active[i] = Set(id)
+let selFl = 0, colorSys = "RC";
+
+function adjustFloor(i, n, aboveIdx){
+  const p = pool(i);
+  if(!active[i]) active[i] = new Set(p.slice(0, n).map(c=>c.id));
+  const set = active[i];
+  [...set].forEach(id=>{ if(!p.find(c=>c.id===id)) set.delete(id); });
+  const above = active[aboveIdx==null ? i+1 : aboveIdx] || new Set();
+  while(set.size > n){
+    const rev = [...p].reverse();
+    const c = rev.find(c=>set.has(c.id) && !above.has(c.id)) || rev.find(c=>set.has(c.id));
+    if(!c) break; set.delete(c.id);
+  }
+  while(set.size < n){
+    const c = p.find(c=>!set.has(c.id) && above.has(c.id)) || p.find(c=>!set.has(c.id));
+    if(!c) break; set.add(c.id);
+  }
+}
+function groupsOf(){
+  const out=[]; R.gid.forEach((g,k)=>{ if(!out[g]) out[g]=[]; out[g].push(k); }); return out;
+}
+function syncActive(){
+  active.length = INP.floors.length;
+  const gs = groupsOf();
+  for (let gi=gs.length-1; gi>=0; gi--){            // 由上往下，讓下層優先保留上層有的柱
+    const ks = gs[gi], st = ks[0], end = ks[ks.length-1], n = INP.floors[st].n;
+    if(!active[st] || active[st].size !== Math.min(n, pool(st).length)) adjustFloor(st, n, end+1);
+    ks.slice(1).forEach(k=>{ active[k] = new Set([...active[st]].filter(id=>pool(k).some(c=>c.id===id))); });
+  }
+  if (selFl >= INP.floors.length) selFl = 0;
+}
+function setFloorN(i, n){ floors[i].n = n; renderFloorTable(); recompute(); }
+
+function uColor(u){
+  if (!isFinite(u)) return "var(--bad)";
+  if (u <= 0.6) return "#2f9e55";
+  if (u <= 0.85) return "#e3b100";
+  if (u <= 1.0) return "#f08a24";
+  return "#d93a3a";
+}
+function uLabel(u){ return u<=0.6?"寬裕":u<=0.85?"適中":u<=1?"接近上限":"超過上限"; }
+$("uLegend").innerHTML = [["#2f9e55","≤ 0.60 寬裕"],["#e3b100","0.60–0.85 適中"],["#f08a24","0.85–1.00 接近上限"],["#d93a3a","> 1.00 超過上限"]].map(([c,t])=>`<span><i style="background:${c}"></i>使用率 ${t}</span>`).join("");
+
+// ---------- 平面 ----------
+function renderPlan(){
+  const svg=$("planSvg"), i=selFl, f=INP.floors[i], set=active[i]||new Set();
+  const W=560, Hh=470, mx=60, myTop=36;
+  const xmin=-4, xmax=46.9, ymin=-22, ymax=44.2;
+  const sc = Math.min((W-2*mx)/(xmax-xmin), (Hh-myTop-30)/(ymax-ymin));
+  const X = x => mx + (x-xmin)*sc, Y = y => myTop + (ymax-y)*sc;
+  const s = R.sys[colorSys], other = R.sys[colorSys==="RC"?"SC":"RC"];
+  const n = set.size;
+  const st = n>0 ? columnState(s.Vs[i], s.Ng[i], R.hEff[i], n, s.sec, INP.beta, INP.alpha) : {u:Infinity};
+  const stO = n>0 ? columnState(other.Vs[i], other.Ng[i], R.hEff[i], n, other.sec, INP.beta, INP.alpha) : {u:Infinity};
+  let g = "";
+  // 球場
+  const gst = R.gid.indexOf(R.gid[i]);
+  const courtName = f.void ? `${INP.floors[gst].label||INP.floors[gst].name} 挑高上方（本層僅局部樓板）` : (f.label || f.name);
+  const gNames = R.gid.filter(g=>g===R.gid[i]).length>1 ? `${INP.floors[gst].name}–${INP.floors[R.gid.lastIndexOf(R.gid[i])].name} 同一段柱，柱長 ${fmt(R.hEff[i],1)} m` : `柱長 ${fmt(R.hEff[i],1)} m`;
+  g += `<rect x="${X(0)}" y="${Y(40.2)}" width="${42.9*sc}" height="${40.2*sc}" fill="var(--surface-2)" stroke="var(--line)"/>`;
+  g += `<text x="${X(21.45)}" y="${Y(20.1)}" text-anchor="middle" font-size="15" fill="var(--text-secondary)">${courtName}</text>`;
+  g += `<text x="${X(21.45)}" y="${Y(20.1)+20}" text-anchor="middle" font-size="12" fill="var(--text-muted)">42.9 × 40.2 m　無柱</text>`;
+  g += `<text x="${X(21.45)}" y="${Y(20.1)+38}" text-anchor="middle" font-size="12" fill="var(--accent)">${gNames}</text>`;
+  g += `<rect x="${X(0)}" y="${Y(0)}" width="${42.9*sc}" height="${9*sc}" fill="none" stroke="var(--line)" stroke-dasharray="4 3"/>`;
+  g += `<text x="${X(21.45)}" y="${Y(-4.5)+4}" text-anchor="middle" font-size="12" fill="var(--text-muted)">服務帶 9 m</text>`;
+  if(i===0){ g += `<rect x="${X(0)}" y="${Y(-9)}" width="${42.9*sc}" height="${9*sc}" fill="none" stroke="var(--line)" stroke-dasharray="4 3"/><text x="${X(21.45)}" y="${Y(-13.5)+4}" text-anchor="middle" font-size="12" fill="var(--text-muted)">1F 增加的一跨</text>`; }
+  // 尺寸
+  g += `<text x="${X(21.45)}" y="${myTop-14}" text-anchor="middle" font-size="12" fill="var(--text-secondary)">5 跨 × 8.58 m</text>`;
+  g += `<text x="${X(xmax)+4}" y="${Y(20.1)}" font-size="12" fill="var(--text-secondary)" transform="rotate(90 ${X(xmax)+4} ${Y(20.1)})" text-anchor="middle">5 跨 × 8.04 m</text>`;
+  // 懸空柱（上層有、本層沒有）
+  const above = active[i+1] || new Set();
+  pool(i).concat(i===0?[]:[]).forEach(c=>{
+    const on = set.has(c.id), x=X(c.x), y=Y(c.y), sz=Math.max(9, 0.8*sc*1.6);
+    const floating = !on && above.has(c.id);
+    if(on){
+      g += `<rect class="col" data-id="${c.id}" x="${x-sz/2}" y="${y-sz/2}" width="${sz}" height="${sz}" rx="2" fill="${uColor(st.u)}" stroke="var(--surface-1)" stroke-width="1.5"/>`;
+    } else {
+      g += `<rect class="col" data-id="${c.id}" x="${x-sz/2}" y="${y-sz/2}" width="${sz}" height="${sz}" rx="2" fill="transparent" stroke="${floating?"var(--bad)":"var(--text-muted)"}" stroke-width="1.5" stroke-dasharray="3 2"/>`;
+      if(floating) g += `<text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" fill="var(--bad)" pointer-events="none">!</text>`;
+    }
+  });
+  svg.innerHTML = g;
+  svg.querySelectorAll(".col").forEach(el=>{
+    el.addEventListener("click", ev=>{
+      const id = el.dataset.id;
+      const targets = ev.shiftKey ? INP.floors.map((_,k)=>k).filter(k=>pool(k).some(c=>c.id===id)) : R.gid.map((g,k)=>k).filter(k=>R.gid[k]===R.gid[i]);
+      const turnOn = !set.has(id);
+      targets.forEach(k=>{ active[k] = active[k]||new Set(); turnOn ? active[k].add(id) : active[k].delete(id); floors[k].n = active[k].size; });
+      renderFloorTable(); recompute();
+    });
+    el.addEventListener("mousemove", ev=>{
+      const c = COLS.find(c=>c.id===el.dataset.id), on=set.has(c.id), b=$("planSvg").parentNode.getBoundingClientRect();
+      const txt = on
+        ? `<b>${f.name} 柱 ${c.id}</b>（${fmt(c.x,1)}, ${fmt(c.y,1)} m）<br>單柱 V ${fmt(st.Vc,0)} kN、N ${fmt(st.Nc,0)} kN、M ${fmt(st.Mc,0)} kN·m<br>${colorSys} 使用率 ${fmt(st.u,2)}（${st.gov}控制）<br>${colorSys==="RC"?"SC":"RC"} 使用率 ${fmt(stO.u,2)}<br><span style="color:var(--text-muted)">點一下拿掉這根柱</span>`
+        : `<b>${f.name} 柱 ${c.id}（已拿掉）</b>${above.has(c.id)?`<br><span style="color:var(--bad)">上層還有這根柱，會變成懸空柱</span>`:""}<br><span style="color:var(--text-muted)">點一下加回</span>`;
+      showTip($("planSvg").parentNode, txt, ev.clientX-b.left, ev.clientY-b.top);
+    });
+    el.addEventListener("mouseleave", hideTip);
+  });
+  // 統計
+  const reqS = s.reqRaw[i], reqO = other.reqRaw[i];
+  const tile=(k,v,d)=>`<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
+  $("planStats").innerHTML =
+    tile(`${f.name} 目前柱數`, `${n} <small>根</small>`, `樓層剪力 ${colorSys} ${fmt(s.Vs[i])} kN，柱長 ${fmt(R.hEff[i],1)} m`) +
+    tile(`RC 使用率`, `<span style="color:${uColor(colorSys==="RC"?st.u:stO.u)}">●</span> ${fmt(colorSys==="RC"?st.u:stO.u,2)}`, `本層最少 ${fmt(R.sys.RC.reqRaw[i])} 根（${uLabel(colorSys==="RC"?st.u:stO.u)}）`) +
+    tile(`SC 使用率`, `<span style="color:${uColor(colorSys==="SC"?st.u:stO.u)}">●</span> ${fmt(colorSys==="SC"?st.u:stO.u,2)}`, `本層最少 ${fmt(R.sys.SC.reqRaw[i])} 根（${uLabel(colorSys==="SC"?st.u:stO.u)}）`);
+  // 警示
+  const warns=[];
+  INP.floors.forEach((ff,k)=>{
+    if(k+1<INP.floors.length && active[k+1]){
+      const fl=[...active[k+1]].filter(id=>!active[k].has(id));
+      if(fl.length) warns.push(`${INP.floors[k+1].name} 的 ${fl.join("、")} 在 ${ff.name} 沒有柱支撐（懸空柱）`);
+    }
+  });
+  if (n > 0 && f.n > pool(i).length) warns.push(`示意平面最多 ${pool(i).length} 根，表格設定 ${f.n} 根`);
+  $("planWarn").innerHTML = warns.map(w=>`<div class="check"><span class="pill bad">注意</span><div class="e">${esc(w)}</div></div>`).join("");
+}
+
+function renderFlBtns(){
+  $("flBtns").innerHTML = INP.floors.map((f,i)=>`<button data-i="${i}" class="${i===selFl?"on":""}">${f.name}</button>`).reverse().join("");
+}
+$("flBtns").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; selFl=+b.dataset.i; renderModel(); });
+$("sysSeg").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; colorSys=b.dataset.s; document.querySelectorAll("#sysSeg button").forEach(x=>x.classList.toggle("on",x===b)); renderModel(); });
+function applyMin(key, all){
+  const ks = all ? INP.floors.map((_,k)=>k) : R.gid.map((g,k)=>k).filter(k=>R.gid[k]===R.gid[selFl]);
+  ks.forEach(k=>{ const n = Math.max(R.sys[key][all?"req":"reqRaw"][k], INP.nfloor||1, R.layoutMin[k]); floors[k].n = isFinite(n)?n:floors[k].n; active[k]=active[k]; });
+  ks.forEach(k=>{ if(R.gid.indexOf(R.gid[k])===k){ const ke=R.gid.lastIndexOf(R.gid[k]); adjustFloor(k, floors[k].n, ke+1); } });
+  renderFloorTable(); recompute();
+}
+$("minRC").onclick = e=>applyMin("RC", e.shiftKey);
+$("minSC").onclick = e=>applyMin("SC", e.shiftKey);
+$("allCols").onclick = e=>{
+  const ks = e.shiftKey ? INP.floors.map((_,k)=>k) : R.gid.map((g,k)=>k).filter(k=>R.gid[k]===R.gid[selFl]);
+  ks.forEach(k=>{ const d = DEFAULT_FLOORS[k] ? DEFAULT_FLOORS[k].n : pool(k).length; floors[k].n=d; active[k]=null; });
+  renderFloorTable(); recompute();
+};
+
+// ---------- 立面 ----------
+let anim = {on:false, t0:0, raf:0};
+const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function elevGeom(){
+  const W=560, Hh=540, top=44, N=INP.floors.length;
+  const ground = Hh-112;
+  const sh = (ground-top)/N;
+  return {W,Hh,top,N,sh,ground, cx:{RC:172, SC:418}, wMax:156};
+}
+function renderElev(dispT){
+  const G=elevGeom(), fl=INP.floors, svg=$("elevSvg"), N=fl.length, ground=G.ground;
+  const amp = +$("ampR").value;
+  const gs = groupsOf();
+  const refA = Math.max(...fl.filter((f,i)=>i>0 && !f.void).map(f=>f.area), 1);
+  const baseA = i => fl[R.gid.indexOf(R.gid[i])].area;                 // 該段柱的底層樓板面積 = 外框寬
+  const wOf = i => Math.max(60, Math.min(1.25, baseA(i)/refA) * G.wMax);
+  const yL = L => ground - (L+1)*G.sh;                                   // 第 L 層柱頂（L=-1 為地面）
+  let g = "";
+  // 地下室
+  for(const k of ["RC","SC"]){
+    const cx=G.cx[k], wb = wOf(0)*1.12;
+    g += `<rect x="${cx-wb/2}" y="${ground}" width="${wb}" height="46" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-dasharray="4 3"/>`;
+    g += `<text x="${cx}" y="${ground+20}" text-anchor="middle" font-size="11.5" fill="var(--text-secondary)">B1 停車場</text>`;
+    g += `<text x="${cx}" y="${ground+36}" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">不計入地震重量</text>`;
+  }
+  g += `<line x1="10" x2="${G.W-10}" y1="${ground}" y2="${ground}" stroke="var(--text-secondary)" stroke-width="2"/>`;
+  g += `<text x="12" y="${ground-5}" font-size="10.5" fill="var(--text-muted)">地面＝基面</text>`;
+  const maxF = Math.max(...R.sys.RC.F, ...R.sys.SC.F);
+  for(const k of ["RC","SC"]){
+    const s=R.sys[k], cx=G.cx[k];
+    const A = amp*2.2*(s.Sa*s.T1*s.T1)/(0.6*0.913*0.913);
+    const phase = dispT==null ? 0 : Math.sin(2*Math.PI*dispT/s.T1);
+    const u = L => (L<0?0:R.hx[L]/R.H) * A * phase;
+    const col = k==="RC"?"var(--series-1)":"var(--series-2)";
+    g += `<text x="${cx}" y="22" text-anchor="middle" font-size="14" font-weight="700" fill="${col}">${k}　T1 = ${fmt(s.T1,3)} s</text>`;
+    gs.forEach(ks=>{
+      const st=ks[0], en=ks[ks.length-1], w=wOf(st), half=w/2;
+      const yT=yL(en), yB=yL(st-1), ub=u(st-1), ut=u(en), um=(ub+ut)/2;
+      const n = active[st] ? active[st].size : fl[st].n;
+      const cs = n>0 ? columnState(s.Vs[st], s.Ng[st], R.hEff[st], n, s.sec, INP.beta, INP.alpha) : {u:Infinity};
+      const c = uColor(cs.u), isVoid = ks.length>1;
+      const sel = ks.includes(selFl);
+      g += `<g class="story" data-j="${st}">`;
+      // 空間底色（以平行四邊形表示晃動）
+      g += `<path d="M${cx-half+ub} ${yB} L${cx+half+ub} ${yB} L${cx+half+ut} ${yT} L${cx-half+ut} ${yT} Z" fill="${c}" opacity="${sel?0.30:0.14}"/>`;
+      // 局部樓板範圍（挑高段的左側）
+      const pf = isVoid ? Math.min(0.9, Math.max(...ks.slice(1).map(q=>fl[q].area))/baseA(st)) : 0;
+      const xSplit = -half + pf*w;
+      // 柱：代表線
+      const lines = Math.min(n, 12); let dLong="", dShort="";
+      for(let q=0;q<lines;q++){
+        const fx = lines===1?0:(-half+5) + q*(w-10)/(lines-1);
+        if (isVoid && fx < xSplit){
+          ks.forEach(L=>{ dShort += `M${cx+fx+u(L-1)} ${yL(L-1)} L${cx+fx+u(L)} ${yL(L)+3} `; });
+        } else dLong += `M${cx+fx+ub} ${yB} L${cx+fx+ut} ${yT+3} `;
+      }
+      g += `<path d="${dShort}" stroke="${c}" stroke-width="2" fill="none"/>`;
+      g += `<path d="${dLong}" stroke="${c}" stroke-width="${isVoid?2.8:2.2}" fill="none"/>`;
+      // 局部樓板
+      ks.slice(1).forEach(L=>{
+        const y=yL(L-1), x0 = cx-half+u(L-1);
+        g += `<rect x="${x0-3}" y="${y-2}" width="${pf*w+3}" height="5" rx="1.5" fill="var(--text-primary)" opacity=".85"/>`;
+        g += `<text x="${x0+pf*w+5}" y="${y+4}" font-size="10" fill="var(--text-muted)">${fl[L].name} 局部</text>`;
+      });
+      // 柱頂樓板（本段最上）
+      g += `<rect x="${cx-half+ut-3}" y="${yT-2}" width="${w+6}" height="5" rx="1.5" fill="var(--text-primary)" opacity=".85"/>`;
+      if(sel) g += `<path d="M${cx-half+ub-5} ${yB+2} L${cx+half+ub+5} ${yB+2} L${cx+half+ut+5} ${yT-4} L${cx-half+ut-5} ${yT-4} Z" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+      // 標籤
+      const name = isVoid ? `${fl[st].name}–${fl[en].name}` : fl[st].name;
+      const l1 = `${name}${fl[st].label?" "+fl[st].label:""}${isVoid?"（挑高）":""}`;
+      const l2 = `${n} 根｜柱長 ${fmt(R.hEff[st],1)} m｜${isFinite(cs.u)?fmt(cs.u,2):"—"}`;
+      const ym = (yT+yB)/2, two = (yB-yT) > 40;
+      const lw = Math.max(l1.length*12, l2.length*6.4)+12;
+      const lx = cx + um + (isVoid ? pf*w/2 : 0);
+      if (two){
+        g += `<rect x="${lx-lw/2}" y="${ym-18}" width="${lw}" height="34" rx="4" fill="var(--surface-1)" opacity=".9" pointer-events="none"/>`;
+        g += `<text x="${lx}" y="${ym-3}" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text-primary)" pointer-events="none">${l1}</text>`;
+        g += `<text x="${lx}" y="${ym+12}" text-anchor="middle" font-size="11" fill="var(--text-secondary)" pointer-events="none">${l2}</text>`;
+      } else {
+        const lab = `${name}｜${n} 根｜${isFinite(cs.u)?fmt(cs.u,2):"—"}`, lw1 = lab.length*6.6+10;
+        g += `<rect x="${lx-lw1/2}" y="${ym-9}" width="${lw1}" height="18" rx="4" fill="var(--surface-1)" opacity=".9" pointer-events="none"/>`;
+        g += `<text x="${lx}" y="${ym+4}" text-anchor="middle" font-size="11.5" fill="var(--text-primary)" pointer-events="none">${lab}</text>`;
+      }
+      g += `</g>`;
+    });
+    // Fi 箭頭：畫在每個質量所在高度
+    fl.forEach((f,j)=>{
+      const st = R.gid.indexOf(R.gid[j]);
+      const half = wOf(j+1<N ? j+1 : j)/2, half2 = wOf(j)/2;
+      const ax = cx - Math.max(half, half2) + u(j) - 6, ay = yL(j);
+      const L = 6 + 38*s.F[j]/maxF;
+      g += `<line x1="${ax-L}" y1="${ay}" x2="${ax-4}" y2="${ay}" stroke="var(--bad)" stroke-width="2"/><path d="M${ax} ${ay} l-7 -4 v8 z" fill="var(--bad)"/>`;
+      if (j===N-1 || s.F[j]===Math.max(...s.F)) g += `<text x="${ax-L}" y="${ay-5}" text-anchor="start" font-size="10.5" fill="var(--bad)">${R.levelName[j]} ${fmt(s.F[j])}</text>`;
+    });
+    g += `<text x="${cx}" y="${ground+66}" text-anchor="middle" font-size="12" fill="var(--text-secondary)">W = ${fmt(s.Wt)} kN　V = ${fmt(s.V)} kN</text>`;
+  }
+  g += `<text x="12" y="22" font-size="11" fill="var(--bad)">→ Fi (kN)</text>`;
+  g += `<text x="${G.W/2}" y="${G.Hh-8}" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">示意圖：依期中簡報剖面繪製，寬度比例與柱位僅供說明</text>`;
+  svg.setAttribute("viewBox", `0 0 ${G.W} ${G.Hh}`);
+  svg.innerHTML = g;
+  svg.querySelectorAll(".story").forEach(el=>el.addEventListener("click",()=>{ selFl=+el.dataset.j; renderFlBtns(); renderPlan(); if(!anim.on) renderElev(null); }));
+}
+function loop(ts){
+  if(!anim.on) return;
+  const t = (ts-anim.t0)/1000 * (+$("spdR").value);
+  renderElev(t);
+  anim.raf = requestAnimationFrame(loop);
+}
+$("playBtn").onclick = ()=>{
+  anim.on = !anim.on;
+  $("playBtn").textContent = anim.on ? "■ 停止" : "▶ 播放地震";
+  if(anim.on){ if(reduceMotion) $("spdR").value="0.25"; anim.t0=performance.now(); anim.raf=requestAnimationFrame(loop); }
+  else { cancelAnimationFrame(anim.raf); renderElev(null); }
+};
+$("ampR").oninput = ()=>{ if(!anim.on) renderElev(0.25*R.sys.RC.T1); };
+
+function renderModel(){
+  if(!R) return;
+  renderFlBtns(); renderPlan(); if(!anim.on) renderElev(null);
+}
+
+// ================= 柱斷面最佳化 =================
+const OPT = {RCb:null, SCB:null, SCt:null};
+function rcSec(b){ return sectionRC({...INP.RC, b, h:b}); }
+function scSec(B,t){ return sectionSC({...INP.SC, B, t}); }
+function scBT(B,t){ return (B-2*t)/t; }
+function optSweepRC(){
+  const xs=[]; for(let b=40;b<=160;b+=5) xs.push(b);
+  return xs.map(b=>({x:b, r:requiredFor(INP,R,"RC",rcSec(b))}));
+}
+function optSweepSC(t){
+  const xs=[]; for(let B=300;B<=1000;B+=25) xs.push(B);
+  return xs.map(B=>{ const r=requiredFor(INP,R,"SC",scSec(B,t)); r.btOK = scBT(B,t)<=INP.btLim; r.feasible = r.feasible && r.btOK; return {x:B, r}; });
+}
+function optBestSC(){
+  let best=null;
+  for(let B=300;B<=1000;B+=25) for(let t=12;t<=50;t+=2){
+    if (scBT(B,t) > INP.btLim) continue;
+    const r=requiredFor(INP,R,"SC",scSec(B,t)); if(!r.feasible) continue;
+    if(!best || r.qty < best.r.qty - 1e-9 || (Math.abs(r.qty-best.r.qty)<1e-9 && r.req[0]<best.r.req[0])) best={B,t,r};
+  }
+  return best;
+}
+function bestReason(sw, best, unit){
+  if(!best) return "";
+  const i = sw.findIndex(p=>p.x===best.x), prev=sw[i-1], next=sw[i+1], out=[];
+  if(prev && !prev.r.feasible) out.push(`比它小：需求柱數超過平面可放的柱位${prev.r.btOK===false?"或寬厚比不合格":""}，不可行`);
+  else if(prev) out.push(`比它小：柱數增加，總用量 ${fmt(prev.r.qty,1)} ${unit}`);
+  if(next && next.r.feasible) out.push(`比它大：柱數只減到 ${next.r.req[0]} 根${next.r.byLayout.some(Boolean)?"（多層已達柱距下限）":""}，總用量 ${fmt(next.r.qty,1)} ${unit}`);
+  else if(next) out.push("比它大：不可行");
+  return out.join("；") + "。";
+}
+function bestOf(sw){ let b=null; sw.forEach(p=>{ if(p.r.feasible && (!b || p.r.qty < b.r.qty-1e-9)) b=p; }); return b; }
+
+function miniChart(host, pts, getY, opt){
+  const W=520, Hh=170, m={l:48,r:14,t:12,b:30};
+  const xs=pts.map(p=>p.x), x0=Math.min(...xs), x1=Math.max(...xs);
+  const ysF=pts.filter(p=>p.r.feasible).map(getY).filter(isFinite);
+  const ys = ysF.length ? ysF : pts.map(getY).filter(isFinite);
+  const yMax=niceMax(Math.max(...ys)*1.25), yMin=0;
+  const X=x=>m.l+(x-x0)/(x1-x0)*(W-m.l-m.r), Y=y=>m.t+(1-(Math.min(y,yMax)-yMin)/(yMax-yMin))*(Hh-m.t-m.b);
+  let g="";
+  for(let t=0;t<=5;t++){ const v=yMax*t/5; g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--text-secondary)">${opt.yFmt(v)}</text>`; }
+  const stepX = Math.max(1, Math.round(pts.length/8));
+  pts.forEach((p,i)=>{ if(i%stepX===0) g+=`<text x="${X(p.x)}" y="${Hh-m.b+16}" text-anchor="middle" font-size="11" fill="var(--text-secondary)">${p.x}</text>`; });
+  g+=`<text x="${W-m.r}" y="${Hh-2}" text-anchor="end" font-size="11" fill="var(--text-secondary)">${opt.xLabel}</text>`;
+  // 折線（只連可行點）
+  let d="", pen=false;
+  pts.forEach(p=>{ const y=getY(p); if(p.r.feasible && isFinite(y)){ d+=`${pen?"L":"M"}${X(p.x)} ${Y(y)} `; pen=true; } else pen=false; });
+  g+=`<path d="${d}" fill="none" stroke="${opt.color}" stroke-width="2" stroke-linejoin="round"/>`;
+  pts.forEach(p=>{ const y=getY(p); if(isFinite(y)) g+=`<circle cx="${X(p.x)}" cy="${Y(y)}" r="${p.r.feasible?2.6:2.4}" fill="${p.r.feasible?opt.color:"var(--neutral)"}" opacity="${p.r.feasible?1:.6}"/>`; });
+  if (pts.some(p=>!p.r.feasible && getY(p)>yMax)) g+=`<text x="${m.l+4}" y="${m.t+10}" font-size="10.5" fill="var(--text-muted)">灰點：不可行（超出範圍者畫在頂端）</text>`;
+  if(opt.best!=null){ const p=pts.find(q=>q.x===opt.best); if(p){ const y=getY(p); g+=`<circle cx="${X(p.x)}" cy="${Y(y)}" r="6" fill="none" stroke="var(--good)" stroke-width="2.5"/><text x="${X(p.x)}" y="${Y(y)-10}" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--good)">最合適</text>`; } }
+  if(opt.cur!=null){ g+=`<line x1="${X(opt.cur)}" x2="${X(opt.cur)}" y1="${m.t}" y2="${Hh-m.b}" stroke="var(--text-primary)" stroke-width="1.5" stroke-dasharray="4 3"/>`; }
+  g+=`<line class="cx" x1="0" x2="0" y1="${m.t}" y2="${Hh-m.b}" stroke="var(--text-muted)" visibility="hidden"/><rect class="hit" x="${m.l}" y="${m.t}" width="${W-m.l-m.r}" height="${Hh-m.t-m.b}" fill="transparent" style="cursor:pointer"/>`;
+  host.innerHTML=`<svg viewBox="0 0 ${W} ${Hh}" role="img">${g}</svg>`;
+  const svg=host.querySelector("svg"), hit=svg.querySelector(".hit"), cx=svg.querySelector(".cx");
+  const nearest = ev=>{ const pt=svg.createSVGPoint(); pt.x=ev.clientX; pt.y=ev.clientY; const q=pt.matrixTransform(svg.getScreenCTM().inverse()); let bi=0,bd=1e9; pts.forEach((p,i)=>{const dd=Math.abs(X(p.x)-q.x); if(dd<bd){bd=dd;bi=i;}}); return {p:pts[bi], q}; };
+  hit.addEventListener("mousemove", ev=>{ const {p,q}=nearest(ev); cx.setAttribute("x1",X(p.x)); cx.setAttribute("x2",X(p.x)); cx.setAttribute("visibility","visible"); const sc=svg.getBoundingClientRect().width/W; showTip(host, opt.tip(p), X(p.x)*sc, q.y*sc); });
+  hit.addEventListener("mouseleave", ()=>{ hideTip(); cx.setAttribute("visibility","hidden"); });
+  hit.addEventListener("click", ev=>{ const {p}=nearest(ev); opt.onPick(p.x); });
+}
+function optTable(r, key){
+  const fl=INP.floors, cur=R.sys[key];
+  let h=`<thead><tr><th>樓層</th>${fl.map(f=>`<th>${f.name}</th>`).join("")}</tr></thead><tbody>`;
+  h+=`<tr><td>強度需求</td>${fl.map((f,i)=>`<td>${fmt(r.strength[i])}</td>`).join("")}</tr>`;
+  h+=`<tr><td>柱距下限</td>${fl.map((f,i)=>`<td>${R.layoutMin[i]}</td>`).join("")}</tr>`;
+  h+=`<tr><td><b>需求柱數</b></td>${fl.map((f,i)=>`<td><b style="color:${r.req[i]>INP.layoutN[i]?"var(--bad)":r.byLayout[i]?"var(--text-secondary)":"var(--text-primary)"}">${fmt(r.req[i])}</b></td>`).join("")}</tr>`;
+  h+=`<tr><td>目前斷面</td>${fl.map((f,i)=>`<td style="color:var(--text-muted)">${fmt(cur.req[i])}</td>`).join("")}</tr></tbody>`;
+  return h;
+}
+function optTiles(r, curQty, unit, secDesc, extra){
+  const t=(k,v,d)=>`<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
+  const diff = r.qty - curQty;
+  return t("斷面", `<small>${secDesc}</small>`, extra||"") +
+    t("1F／全棟最少柱數", `${fmt(r.req[0])} <small>/ ${fmt(Math.min(...r.req))} 根</small>`, r.feasible?`<span class="pill good">可行</span>`:`<span class="pill bad">不可行</span>`) +
+    t("柱用量", `${fmt(r.qty,1)} <small>${unit}</small>`, `與模型目前斷面相比 ${diff<=0?"省":"多"} ${fmt(Math.abs(diff),1)} ${unit}`);
+}
+function renderOpt(){
+  if(!R) return;
+  if(OPT.RCb==null){ OPT.RCb=INP.RC.b; OPT.SCB=INP.SC.B; OPT.SCt=INP.SC.t; }
+  $("optSpan").value = INP.maxSpan; $("optSpanV").textContent = fmt(INP.maxSpan,1)+" m";
+  $("optLayoutTxt").textContent = `柱距下限：1F 至少 ${R.layoutMin[0]} 根、2F 以上至少 ${R.layoutMin[1]??R.layoutMin[0]} 根（示意平面最多 ${INP.layoutN[0]}／${INP.layoutN[1]??INP.layoutN[0]} 根）`;
+  // RC
+  $("oRCb").value=OPT.RCb; $("oRCbV").textContent=OPT.RCb+" cm";
+  const rcS=rcSec(OPT.RCb), rcR=requiredFor(INP,R,"RC",rcS), swR=optSweepRC(), bR=bestOf(swR);
+  const rcCur = requiredFor(INP,R,"RC",R.sys.RC.sec);
+  $("oRCtiles").innerHTML = optTiles(rcR, rcCur.qty, "m³", `${OPT.RCb}×${OPT.RCb} cm`, `f'c ${INP.RC.fc} kgf/cm²`);
+  $("oRCtbl").innerHTML = optTable(rcR,"RC");
+  const tipR = p=>`<b>b = ${p.x} cm</b><br>1F 需求 ${fmt(p.r.req[0])} 根<br>混凝土 ${fmt(p.r.qty,1)} m³${p.r.feasible?"":"<br><span style='color:var(--bad)'>不可行</span>"}<br><span style="color:var(--text-muted)">點一下選這個斷面</span>`;
+  const pickR = x=>{ OPT.RCb=x; renderOpt(); };
+  miniChart($("oRCc1"), swR, p=>p.r.req[0], {color:"var(--series-1)", yFmt:v=>fmt(v), xLabel:"柱寬 b (cm)", cur:OPT.RCb, best:bR&&bR.x, tip:tipR, onPick:pickR});
+  miniChart($("oRCc2"), swR, p=>p.r.qty, {color:"var(--series-1)", yFmt:v=>fmt(v), xLabel:"柱寬 b (cm)", cur:OPT.RCb, best:bR&&bR.x, tip:tipR, onPick:pickR});
+  $("oRCbest").innerHTML = bR ? `<div class="check"><span class="pill good">最合適</span><div><div class="q">${bR.x}×${bR.x} cm，1F ${bR.r.req[0]} 根，混凝土 ${fmt(bR.r.qty,1)} m³</div><div class="e">比模型目前（${INP.RC.b}×${INP.RC.h} cm）${bR.r.qty<=rcCur.qty?"省":"多"} ${fmt(Math.abs(rcCur.qty-bR.r.qty),1)} m³。${bestReason(swR,bR,"m³")}</div></div></div>` : `<div class="check"><span class="pill bad">無可行斷面</span><div class="e">請放寬柱距或檢查參數。</div></div>`;
+  // SC
+  $("oSCB").value=OPT.SCB; $("oSCBV").textContent=OPT.SCB+" mm"; $("oSCt").value=OPT.SCt; $("oSCtV").textContent=OPT.SCt+" mm";
+  const scS=scSec(OPT.SCB,OPT.SCt), scR=requiredFor(INP,R,"SC",scS); const bt=scBT(OPT.SCB,OPT.SCt); scR.feasible = scR.feasible && bt<=INP.btLim;
+  const swS=optSweepSC(OPT.SCt), bS=optBestSC(), bSline=bestOf(swS);
+  const scCur = requiredFor(INP,R,"SC",R.sys.SC.sec);
+  $("oSCtiles").innerHTML = optTiles(scR, scCur.qty, "t", `□${OPT.SCB}×${OPT.SCB}×${OPT.SCt}`, `寬厚比 ${fmt(bt,1)} ${bt<=INP.btLim?`<span class="pill good">≤ ${INP.btLim}</span>`:`<span class="pill bad">> ${INP.btLim}</span>`}`);
+  $("oSCtbl").innerHTML = optTable(scR,"SC");
+  const tipS = p=>`<b>□${p.x}×${p.x}×${OPT.SCt}</b><br>1F 需求 ${fmt(p.r.req[0])} 根<br>鋼材 ${fmt(p.r.qty,1)} t<br>寬厚比 ${fmt(scBT(p.x,OPT.SCt),1)}${p.r.feasible?"":"<br><span style='color:var(--bad)'>不可行</span>"}`;
+  const pickS = x=>{ OPT.SCB=x; renderOpt(); };
+  miniChart($("oSCc1"), swS, p=>p.r.req[0], {color:"var(--series-2)", yFmt:v=>fmt(v), xLabel:"外寬 B (mm)", cur:OPT.SCB, best:bSline&&bSline.x, tip:tipS, onPick:pickS});
+  miniChart($("oSCc2"), swS, p=>p.r.qty, {color:"var(--series-2)", yFmt:v=>fmt(v), xLabel:"外寬 B (mm)", cur:OPT.SCB, best:bSline&&bSline.x, tip:tipS, onPick:pickS});
+  $("oSCbest").innerHTML = bS ? `<div class="check"><span class="pill good">最合適</span><div><div class="q">□${bS.B}×${bS.B}×${bS.t}，1F ${bS.r.req[0]} 根，鋼材 ${fmt(bS.r.qty,1)} t</div><div class="e">搜尋 B 300–1000 mm、t 12–50 mm 中寬厚比合格的組合；比模型目前（□${INP.SC.B}×${INP.SC.B}×${INP.SC.t}）${bS.r.qty<=scCur.qty?"省":"多"} ${fmt(Math.abs(scCur.qty-bS.r.qty),1)} t。圖中綠圈為目前板厚下的最佳外寬。</div></div></div>` : `<div class="check"><span class="pill bad">無可行斷面</span><div class="e">請放寬柱距或寬厚比上限。</div></div>`;
+  OPT._bR=bR; OPT._bS=bS;
+}
+function applySection(key, dims){
+  if(key==="RC"){ $("rc_b").value=dims.b; $("rc_h").value=dims.b; }
+  else { $("sc_B").value=dims.B; $("sc_t").value=dims.t; }
+  INP = readInputs(); R = analyze(INP);
+  const r = R.sys[key];
+  floors.forEach((f,i)=>{ f.n = r.req[i]; });
+  renderFloorTable(); recompute();
+  $(key==="RC"?"oRCapply":"oSCapply").textContent="已套用 ✓"; setTimeout(()=>{ $("oRCapply").textContent="套用目前斷面到模型"; $("oSCapply").textContent="套用目前斷面到模型"; },1500);
+}
+$("oRCb").oninput = ()=>{ OPT.RCb=+$("oRCb").value; renderOpt(); };
+$("oSCB").oninput = ()=>{ OPT.SCB=+$("oSCB").value; renderOpt(); };
+$("oSCt").oninput = ()=>{ OPT.SCt=+$("oSCt").value; renderOpt(); };
+$("optSpan").oninput = ()=>{ $("maxSpan").value=$("optSpan").value; recompute(); };
+$("btLim").oninput = ()=>recompute();
+$("oRCapply").onclick = ()=>applySection("RC",{b:OPT.RCb});
+$("oSCapply").onclick = ()=>applySection("SC",{B:OPT.SCB,t:OPT.SCt});
+$("oRCbestBtn").onclick = ()=>{ if(OPT._bR){ OPT.RCb=OPT._bR.x; applySection("RC",{b:OPT.RCb}); } };
+$("oSCbestBtn").onclick = ()=>{ if(OPT._bS){ OPT.SCB=OPT._bS.B; OPT.SCt=OPT._bS.t; applySection("SC",{B:OPT.SCB,t:OPT.SCt}); } };
+
+renderFloorTable();
+recompute();
+aiEngineNote();
+</script>
+</body>
+</html>
